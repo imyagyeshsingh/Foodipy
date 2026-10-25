@@ -21,6 +21,7 @@ import {
   Eye,
   Utensils,
   Image as ImageIcon,
+  Menu,
 } from "lucide-react";
 import {
   api,
@@ -77,6 +78,7 @@ export default function AdminMenuPage() {
   const [isMediaModalOpen, setIsMediaModalOpen] = useState(false);
   const [isBannerModalOpen, setIsBannerModalOpen] = useState(false);
   const [targetItemForMedia, setTargetItemForMedia] = useState<MenuItemAdmin | null>(null);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // New Category Form State
   const [newCatName, setNewCatName] = useState("");
@@ -382,7 +384,8 @@ export default function AdminMenuPage() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          {/* Desktop Action Buttons */}
+          <div className="hidden md:flex items-center gap-2.5">
             <button
               id="admin-promo-banners-btn"
               onClick={() => setIsBannerModalOpen(true)}
@@ -406,7 +409,118 @@ export default function AdminMenuPage() {
               <span>Add Dish</span>
             </button>
           </div>
+
+          {/* Mobile Hamburger Menu Toggle Button */}
+          <div className="md:hidden flex items-center">
+            <button
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              aria-label="Toggle Studio Menu"
+              className="p-2 rounded-xl bg-white border border-[#E3E0DE] text-[#5C5346] hover:bg-[#F0F2EF] active:scale-95 transition-all shadow-xs flex items-center justify-center"
+            >
+              {isMobileMenuOpen ? (
+                <X className="w-5 h-5 text-[#8C6057]" />
+              ) : (
+                <Menu className="w-5 h-5 text-[#5C5346]" />
+              )}
+            </button>
+          </div>
         </div>
+
+        {/* Mobile Burger Menu Dropdown */}
+        {isMobileMenuOpen && (
+          <div className="md:hidden border-t border-[#E3E0DE] bg-white/98 backdrop-blur-md px-5 py-4 space-y-4 shadow-xl animate-fadeIn">
+            <div>
+              <span className="text-[10px] font-bold text-[#7E7465] uppercase tracking-wider block mb-2">
+                Actions
+              </span>
+              <div className="space-y-2">
+                {/* Add Dish */}
+                <button
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    openAddItemModal();
+                  }}
+                  className="w-full px-4 py-3 rounded-2xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold shadow-xs flex items-center justify-between transition-all active:scale-[0.99]"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-xl bg-white/20 flex items-center justify-center">
+                      <Plus className="w-4 h-4 stroke-[2.5] text-white" />
+                    </div>
+                    <span className="text-sm">Add Dish</span>
+                  </div>
+                  <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-semibold">+ Item</span>
+                </button>
+
+                {/* New Category */}
+                <button
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setIsCategoryModalOpen(true);
+                  }}
+                  className="w-full px-4 py-3 rounded-2xl bg-[#F0F2EF] hover:bg-[#E3E0DE] text-[#5C5346] border border-[#E3E0DE] text-xs font-bold shadow-xs flex items-center justify-between transition-all active:scale-[0.99]"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-xl bg-white flex items-center justify-center text-[#8C6057] border border-[#E3E0DE]">
+                      <Plus className="w-4 h-4 text-[#8C6057]" />
+                    </div>
+                    <span className="text-sm">New Category</span>
+                  </div>
+                  <span className="text-[10px] text-[#7E7465]">Menu Group</span>
+                </button>
+
+                {/* Offer Banners */}
+                <button
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setIsBannerModalOpen(true);
+                  }}
+                  className="w-full px-4 py-3 rounded-2xl bg-[#F0F2EF] hover:bg-[#E3E0DE] text-[#5C5346] border border-[#E3E0DE] text-xs font-bold shadow-xs flex items-center justify-between transition-all active:scale-[0.99]"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-xl bg-white flex items-center justify-center text-[#8C6057] border border-[#E3E0DE]">
+                      <Sparkles className="w-4 h-4 text-[#8C6057]" />
+                    </div>
+                    <span className="text-sm">Offer Banners 📢</span>
+                  </div>
+                  <span className="text-[10px] text-[#7E7465]">Promo Banners</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Mobile Navigation Tabs */}
+            <div className="pt-3 border-t border-[#E3E0DE]">
+              <span className="text-[10px] font-bold text-[#7E7465] uppercase tracking-wider block mb-2">
+                Navigation
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                <Link
+                  href="/admin/tables"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="px-2 py-2.5 rounded-xl text-center text-xs font-semibold text-[#7E7465] bg-[#F0F2EF] border border-[#E3E0DE] flex flex-col items-center gap-1 active:bg-[#E3E0DE]"
+                >
+                  <QrCode className="w-4 h-4 text-[#8C6057]" />
+                  <span className="text-[10px] font-bold">Tables & QR</span>
+                </Link>
+                <Link
+                  href="/admin/menu"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="px-2 py-2.5 rounded-xl text-center text-xs font-bold text-white bg-[#8C6057] border border-[#8C6057] flex flex-col items-center gap-1 shadow-xs"
+                >
+                  <Layers className="w-4 h-4 text-white" />
+                  <span className="text-[10px]">Menu Studio</span>
+                </Link>
+                <Link
+                  href="/admin/orders"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="px-2 py-2.5 rounded-xl text-center text-xs font-semibold text-[#7E7465] bg-[#F0F2EF] border border-[#E3E0DE] flex flex-col items-center gap-1 active:bg-[#E3E0DE]"
+                >
+                  <Utensils className="w-4 h-4 text-[#8C6057]" />
+                  <span className="text-[10px] font-bold">Live Orders</span>
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Main Content */}
