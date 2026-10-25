@@ -16,7 +16,7 @@ import {
   ChevronDown,
   Pin,
 } from "lucide-react";
-import { api, OrderDetail } from "@/lib/api";
+import { api, OrderDetail, getWsBaseUrl } from "@/lib/api";
 import { useWebSocket, playNotificationChime } from "@/lib/useWebSocket";
 
 interface FloatingKitchenPopupProps {
@@ -173,7 +173,7 @@ export default function FloatingKitchenPopup({
 
   // 4. WebSocket for real-time kitchen updates
   const wsUrl = activeToken
-    ? `ws://${typeof window !== "undefined" ? window.location.hostname : "127.0.0.1"}:8001/ws/orders/${activeToken}`
+    ? `${getWsBaseUrl()}/ws/orders/${activeToken}`
     : null;
 
   useWebSocket(wsUrl, {

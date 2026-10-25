@@ -25,6 +25,7 @@ import {
   OrderDetail,
   OrderFeedbackStatusResponse,
   OrderItemFeedbackState,
+  getWsBaseUrl,
 } from "@/lib/api";
 import { useWebSocket, playNotificationChime } from "@/lib/useWebSocket";
 import FloatingKitchenPopup from "@/components/customer/FloatingKitchenPopup";
@@ -112,7 +113,7 @@ function OrderTrackingContent() {
 
   // Live WebSocket Connection for Sub-Second Status & Feedback Tracking
   const wsUrl = publicToken
-    ? `ws://${typeof window !== "undefined" ? window.location.hostname : "127.0.0.1"}:8001/ws/orders/${publicToken}`
+    ? `${getWsBaseUrl()}/ws/orders/${publicToken}`
     : null;
 
   const { status: wsStatus } = useWebSocket(wsUrl, {

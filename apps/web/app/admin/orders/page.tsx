@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import {
   api,
+  getWsBaseUrl,
   OrderDetail,
   RestaurantMeResponse,
   TableItem,
@@ -165,7 +166,7 @@ export default function AdminOrdersPage() {
 
   // Live WebSocket Connection to Restaurant Kitchen Channel (Authenticated Staff Channel)
   const wsUrl = profile?.restaurant?.id
-    ? `ws://${typeof window !== "undefined" ? window.location.hostname : "127.0.0.1"}:8001/ws/restaurant/${profile.restaurant.id}?token=${encodeURIComponent(profile.user_id || DEMO_USER_ID)}`
+    ? `${getWsBaseUrl()}/ws/restaurant/${profile.restaurant.id}?token=${encodeURIComponent(profile.user_id || DEMO_USER_ID)}`
     : null;
 
   const { status: wsStatus } = useWebSocket(wsUrl, {

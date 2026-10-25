@@ -21,6 +21,7 @@ import { InstagramIcon, YoutubeIcon } from "@/components/icons/SocialIcons";
 import dynamic from "next/dynamic";
 import {
   api,
+  getWsBaseUrl,
   PublicMenuItem,
   PublicMenuResponse,
   PublicCategoryWithItems,
@@ -347,7 +348,7 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
 
   // WebSocket for Live Feedback & Menu Updates (Public Menu Channel - isolated from private kitchen orders)
   const wsUrl = tableContext?.restaurant_id
-    ? `ws://${typeof window !== "undefined" ? window.location.hostname : "127.0.0.1"}:8001/ws/menu/${tableContext.restaurant_id}`
+    ? `${getWsBaseUrl()}/ws/menu/${tableContext.restaurant_id}`
     : null;
 
   useWebSocket(wsUrl, {
