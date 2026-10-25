@@ -53,10 +53,11 @@ cors_kwargs = {
     "allow_methods": ["*"],
     "allow_headers": ["*"],
 }
-if settings.ENVIRONMENT != "production":
-    # Restricted regex matching ONLY private IP subnets and localhost, never arbitrary external domains
+if settings.ENVIRONMENT == "production":
+    cors_kwargs["allow_origin_regex"] = r"https://.*\.vercel\.app"
+else:
     cors_kwargs["allow_origin_regex"] = (
-        r"https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?"
+        r"https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?|https://.*\.vercel\.app"
     )
 
 app.add_middleware(CORSMiddleware, **cors_kwargs)
