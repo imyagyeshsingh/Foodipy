@@ -68,7 +68,7 @@ export async function fetchApi<T>(
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
 
   let response: Response;
   try {
@@ -80,7 +80,7 @@ export async function fetchApi<T>(
   } catch (err: any) {
     clearTimeout(timeoutId);
     if (err.name === "AbortError") {
-      throw new ApiError(408, "Connection timed out. Please ensure phone and computer are on the same Wi-Fi.");
+      throw new ApiError(408, "Backend server is waking up. Please try again in a few seconds.");
     }
     throw err;
   } finally {
