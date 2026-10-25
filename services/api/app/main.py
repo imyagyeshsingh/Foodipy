@@ -54,10 +54,10 @@ cors_kwargs = {
     "allow_headers": ["*"],
 }
 if settings.ENVIRONMENT == "production":
-    cors_kwargs["allow_origin_regex"] = r"https://.*\.vercel\.app"
+    cors_kwargs["allow_origin_regex"] = r"https://.*\.vercel\.app|https://.*\.foodipy\.online|https://foodipy\.online"
 else:
     cors_kwargs["allow_origin_regex"] = (
-        r"https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?|https://.*\.vercel\.app"
+        r"https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?|https://.*\.vercel\.app|https://.*\.foodipy\.online|https://foodipy\.online"
     )
 
 app.add_middleware(CORSMiddleware, **cors_kwargs)
