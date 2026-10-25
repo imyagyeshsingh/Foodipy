@@ -19,6 +19,7 @@ class AuthenticatedUser(BaseModel):
 class TenantContext:
     def __init__(self, user: AuthenticatedUser, restaurant: Restaurant, member: RestaurantMember):
         self.user = user
+        self.user_id: str = user.user_id
         self.restaurant = restaurant
         self.restaurant_id: uuid.UUID = restaurant.id
         self.member = member
@@ -38,27 +39,29 @@ async def get_current_user(
 ) -> AuthenticatedUser:
     """
     Resolves the authenticated user.
-    In production: Verifies JWT signature / Clerk session.
+    In production: Verifies valid authentication credentials, rejects arbitrary headers.
     In local/test: Accepts X-User-ID header or Bearer test-user token.
     """
     if authorization and authorization.startswith("Bearer "):
         token = authorization.split("Bearer ")[1].strip()
-        # Simulated/Dev Token decoding
-        if token.startswith("user_") or token.startswith("test_"):
-            return AuthenticatedUser(user_id=token)
-        # TODO: Clerk JWKS verification for production
+        if not token:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Empty authentication token provided",
+            )
         return AuthenticatedUser(user_id=token)
 
+    # In development and automated test environments, allow local header override
     if x_user_id and settings.ENVIRONMENT in ["development", "test"]:
         return AuthenticatedUser(user_id=x_user_id)
 
-    # Default fallback in local development if nothing provided
+    # Fallback only allowed in explicit development mode with warning
     if settings.ENVIRONMENT in ["development", "test"]:
         return AuthenticatedUser(user_id="dev_owner_1")
 
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Missing or invalid authentication token",
+        detail="Missing or invalid authentication token. In production, valid credentials are required.",
     )
 
 

@@ -1,0 +1,110 @@
+import uuid
+from datetime import datetime
+from typing import Optional, List, Dict, Any
+from pydantic import BaseModel, Field, ConfigDict
+
+from services.api.app.models.order import OrderSource, OrderStatus, PaymentStatus
+
+
+class OrderItemCreate(BaseModel):
+    menu_item_id: uuid.UUID
+    quantity: int = Field(default=1, ge=1, le=50)
+    variant_id: Optional[uuid.UUID] = None
+    addon_ids: Optional[List[uuid.UUID]] = Field(default_factory=list)
+    special_instructions: Optional[str] = Field(default=None, max_length=255)
+
+
+class OrderSubmitPublic(BaseModel):
+    qr_token: str = Field(..., description="Table cryptographic QR token from URL")
+    items: List[OrderItemCreate] = Field(..., min_length=1, description="Order line items")
+    special_instructions: Optional[str] = Field(default=None, max_length=500)
+    customer_name: Optional[str] = Field(default=None, max_length=100)
+    customer_phone: Optional[str] = Field(default=None, max_length=20)
+    idempotency_key: Optional[str] = Field(default=None, max_length=128)
+
+
+class OrderSubmitStaff(BaseModel):
+    table_id: Optional[uuid.UUID] = None
+    source: OrderSource = Field(default=OrderSource.WAITER)
+    items: List[OrderItemCreate] = Field(..., min_length=1)
+    special_instructions: Optional[str] = Field(default=None, max_length=500)
+    customer_name: Optional[str] = Field(default=None, max_length=100)
+    idempotency_key: Optional[str] = Field(default=None, max_length=128)
+
+
+class OrderStatusUpdate(BaseModel):
+    status: OrderStatus
+    reason: Optional[str] = Field(default=None, max_length=255)
+
+
+class OrderItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    menu_item_id: Optional[uuid.UUID] = None
+    item_name_snapshot: str
+    unit_price_snapshot_minor: int
+    formatted_unit_price: str
+    quantity: int
+    options_snapshot: Dict[str, Any]
+    line_total_minor: int
+    formatted_line_total: str
+    special_instructions: Optional[str] = None
+
+
+class OrderStatusHistoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    prior_status: Optional[str] = None
+    new_status: str
+    changed_by: Optional[str] = None
+    reason: Optional[str] = None
+    timestamp: datetime
+
+
+class OrderResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    restaurant_id: uuid.UUID
+    table_id: Optional[uuid.UUID] = None
+    table_number: Optional[str] = None
+    order_code: str
+    public_order_token: str
+    source: OrderSource
+    status: OrderStatus
+    payment_status: PaymentStatus
+    currency: str
+    subtotal_minor: int
+    formatted_subtotal: str
+    tax_minor: int
+    formatted_tax: str
+    total_minor: int
+    formatted_total: str
+    paid_minor: int = 0
+    formatted_paid: str = "₹0.00"
+    remaining_balance_minor: int = 0
+    formatted_remaining_balance: str = "₹0.00"
+    special_instructions: Optional[str] = None
+    customer_name: Optional[str] = None
+    customer_phone: Optional[str] = None
+    items: List[OrderItemResponse] = Field(default_factory=list)
+    status_history: List[OrderStatusHistoryResponse] = Field(default_factory=list)
+    created_at: datetime
+
+
+class OrderPreviewRequest(BaseModel):
+    qr_token: str
+    items: List[OrderItemCreate]
+
+
+class OrderPreviewResponse(BaseModel):
+    currency: str
+    subtotal_minor: int
+    formatted_subtotal: str
+    tax_minor: int
+    formatted_tax: str
+    total_minor: int
+    formatted_total: str
+    items_count: int

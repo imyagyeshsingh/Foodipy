@@ -41,14 +41,25 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS Middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.ALLOWED_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+from typing import Optional
+import uuid
+from sqlalchemy import select
+from services.api.app.models.tenant import RestaurantMember
+
+# CORS Middleware - strictly allows localhost, local Wi-Fi / private subnets, and configured production domains
+cors_kwargs = {
+    "allow_origins": settings.ALLOWED_ORIGINS,
+    "allow_credentials": True,
+    "allow_methods": ["*"],
+    "allow_headers": ["*"],
+}
+if settings.ENVIRONMENT != "production":
+    # Restricted regex matching ONLY private IP subnets and localhost, never arbitrary external domains
+    cors_kwargs["allow_origin_regex"] = (
+        r"https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?"
+    )
+
+app.add_middleware(CORSMiddleware, **cors_kwargs)
 
 # Mount top-level health checks for host orchestrators (Render / Kubernetes)
 app.include_router(health.router)
@@ -58,7 +69,45 @@ app.include_router(api_router, prefix=settings.API_V1_STR)
 
 
 @app.websocket("/ws/restaurant/{restaurant_id}")
-async def websocket_restaurant_endpoint(websocket: WebSocket, restaurant_id: str):
+async def websocket_restaurant_endpoint(
+    websocket: WebSocket,
+    restaurant_id: str,
+    token: Optional[str] = None,
+    user_id: Optional[str] = None,
+):
+    """
+    Authenticated WebSocket endpoint for restaurant staff and kitchen screens.
+    Enforces active tenant membership before allowing connection to sensitive live order stream.
+    """
+    auth_user = token or user_id
+
+    # In production, require authentication token
+    if not auth_user and settings.ENVIRONMENT == "production":
+        await websocket.close(code=1008, reason="Authentication token required")
+        return
+
+    # Verify user belongs to this restaurant
+    if auth_user:
+        try:
+            target_uuid = uuid.UUID(restaurant_id)
+            async with AsyncSessionLocal() as session:
+                mem_q = select(RestaurantMember).where(
+                    RestaurantMember.restaurant_id == target_uuid,
+                    RestaurantMember.user_id == auth_user,
+                    RestaurantMember.is_active.is_(True),
+                )
+                res = await session.execute(mem_q)
+                member = res.scalar_one_or_none()
+                if not member:
+                    await websocket.close(
+                        code=1008,
+                        reason="Access denied: User does not belong to this restaurant",
+                    )
+                    return
+        except ValueError:
+            await websocket.close(code=1003, reason="Invalid restaurant UUID")
+            return
+
     await ws_manager.connect_restaurant(restaurant_id, websocket)
     try:
         while True:
@@ -68,8 +117,27 @@ async def websocket_restaurant_endpoint(websocket: WebSocket, restaurant_id: str
         ws_manager.disconnect_restaurant(restaurant_id, websocket)
 
 
+@app.websocket("/ws/menu/{restaurant_id}")
+async def websocket_menu_endpoint(websocket: WebSocket, restaurant_id: str):
+    """
+    Public WebSocket endpoint for diner menus.
+    Broadcasts public updates (e.g. real-time dish feedback/rating updates).
+    Does NOT receive private order tickets or customer PII.
+    """
+    await ws_manager.connect_menu(restaurant_id, websocket)
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        ws_manager.disconnect_menu(restaurant_id, websocket)
+
+
 @app.websocket("/ws/orders/{order_token}")
 async def websocket_order_endpoint(websocket: WebSocket, order_token: str):
+    """
+    Public diner live tracking WebSocket endpoint.
+    Scoped strictly to unguessable cryptographic order token.
+    """
     await ws_manager.connect_order(order_token, websocket)
     try:
         while True:

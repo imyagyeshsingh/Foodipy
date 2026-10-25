@@ -69,14 +69,28 @@ def do_run_migrations(connection: Connection) -> None:
 
 
 from sqlalchemy.ext.asyncio import create_async_engine
+import ssl
+try:
+    import certifi
+    cafile = certifi.where()
+except ImportError:
+    cafile = None
 
 async def run_async_migrations() -> None:
     """In this scenario we need to create an Engine
     and associate a connection with the context.
     """
+    connect_args = {}
+    if "sqlite" not in settings.DATABASE_URL:
+        if cafile:
+            connect_args["ssl"] = ssl.create_default_context(cafile=cafile)
+        if "pooler" in settings.DATABASE_URL or "neon.tech" in settings.DATABASE_URL:
+            connect_args["statement_cache_size"] = 0
+
     connectable = create_async_engine(
         settings.DATABASE_URL,
         poolclass=pool.NullPool,
+        connect_args=connect_args if connect_args else None,
     )
 
     async with connectable.connect() as connection:

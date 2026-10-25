@@ -1,0 +1,1142 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import Link from "next/link";
+import {
+  ChefHat,
+  Plus,
+  Play,
+  Trash2,
+  Edit3,
+  Search,
+  Check,
+  X,
+  Clock,
+  Sparkles,
+  QrCode,
+  Layers,
+  ExternalLink,
+  AlertCircle,
+  Eye,
+  Utensils,
+  Image as ImageIcon,
+} from "lucide-react";
+import {
+  api,
+  CategoryItem,
+  MenuItemAdmin,
+  RestaurantMeResponse,
+} from "@/lib/api";
+import { InstagramIcon, YoutubeIcon } from "@/components/icons/SocialIcons";
+import { RestaurantSwitcher } from "@/components/RestaurantSwitcher";
+import PromoBannerManagerModal from "@/components/admin/PromoBannerManagerModal";
+
+const SAMPLE_PHOTO_PRESETS = [
+  {
+    name: "Woodfired Truffle Pizza",
+    url: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=800&q=80",
+  },
+  {
+    name: "Alphonso Mango Smoothie",
+    url: "https://images.unsplash.com/photo-1546173159-315724a31696?w=800&q=80",
+  },
+  {
+    name: "Artisan Burger & Fries",
+    url: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800&q=80",
+  },
+];
+
+const SAMPLE_VIDEO_PRESETS = [
+  {
+    name: "Instagram Reel Sample",
+    url: "https://www.instagram.com/reel/C3_7Z3gS1oW/",
+  },
+  {
+    name: "YouTube Shorts Culinary Sample",
+    url: "https://www.youtube.com/shorts/dQw4w9WgXcQ",
+  },
+  {
+    name: "YouTube Masterclass Video",
+    url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  },
+];
+
+export default function AdminMenuPage() {
+  const [profile, setProfile] = useState<RestaurantMeResponse | null>(null);
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [menuItems, setMenuItems] = useState<MenuItemAdmin[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Modals
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [isItemModalOpen, setIsItemModalOpen] = useState(false);
+  const [isMediaModalOpen, setIsMediaModalOpen] = useState(false);
+  const [isBannerModalOpen, setIsBannerModalOpen] = useState(false);
+  const [targetItemForMedia, setTargetItemForMedia] = useState<MenuItemAdmin | null>(null);
+
+  // New Category Form State
+  const [newCatName, setNewCatName] = useState("");
+  const [newCatOrder, setNewCatOrder] = useState(0);
+
+  // New Item Form State
+  const [itemCatId, setItemCatId] = useState("");
+  const [itemName, setItemName] = useState("");
+  const [itemDesc, setItemDesc] = useState("");
+  const [itemPrice, setItemPrice] = useState("");
+  const [itemPrepTime, setItemPrepTime] = useState(15);
+  const [itemDietary, setItemDietary] = useState<string[]>(["Vegetarian"]);
+  const [itemPhotoUrl, setItemPhotoUrl] = useState("");
+  const [itemVideoUrl, setItemVideoUrl] = useState("");
+
+  // Attach Media Form State
+  const [mediaType, setMediaType] = useState<"PHOTO" | "VIDEO">("VIDEO");
+  const [mediaUrlInput, setMediaUrlInput] = useState("");
+  const [submittingMedia, setSubmittingMedia] = useState(false);
+
+  // Inline Category Creator for Add Dish Modal
+  const [inlineCategoryName, setInlineCategoryName] = useState("");
+  const [isCreatingInlineCat, setIsCreatingInlineCat] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  const testUserId =
+    typeof window !== "undefined"
+      ? localStorage.getItem("auth_user_id") || "user_owner_demo"
+      : "user_owner_demo";
+
+  const loadData = async (targetRestaurantId?: string) => {
+    try {
+      setLoading(true);
+      setError(null);
+      let me: RestaurantMeResponse | null = null;
+      try {
+        const savedId =
+          targetRestaurantId ||
+          (typeof window !== "undefined" ? localStorage.getItem("active_restaurant_id") || undefined : undefined);
+        me = await api.getRestaurantMe(testUserId, savedId);
+        setProfile(me);
+        if (typeof window !== "undefined" && me?.restaurant?.id) {
+          localStorage.setItem("active_restaurant_id", me.restaurant.id);
+        }
+      } catch {
+        setProfile(null);
+        setCategories([]);
+        setMenuItems([]);
+        setLoading(false);
+        return;
+      }
+
+      const restId = me.restaurant.id;
+      const [cats, items] = await Promise.all([
+        api.getCategories(testUserId, restId),
+        api.getMenuItems(testUserId, restId),
+      ]);
+      setCategories(cats);
+      setMenuItems(items);
+      if (cats.length > 0) {
+        setItemCatId(cats[0].id);
+      } else {
+        setItemCatId("");
+      }
+    } catch (err: any) {
+      setError(err?.message || "Failed to load restaurant menu data");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSwitchRestaurant = (restaurantId: string) => {
+    loadData(restaurantId);
+  };
+
+  const openAddItemModal = (catId?: string) => {
+    if (categories.length === 0) {
+      setIsCreatingInlineCat(true);
+      setInlineCategoryName("");
+      setItemCatId("");
+    } else {
+      setIsCreatingInlineCat(false);
+      setItemCatId(catId || categories[0]?.id || "");
+    }
+    setIsItemModalOpen(true);
+  };
+
+  useEffect(() => {
+    setMounted(true);
+    if (typeof window !== "undefined") {
+      const storedUser = localStorage.getItem("auth_user_id");
+      if (!storedUser) {
+        window.location.href = "/login";
+        return;
+      }
+    }
+    loadData();
+  }, []);
+
+  const handleCreateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCatName.trim()) return;
+    try {
+      await api.createCategory(
+        { name: newCatName.trim(), display_order: Number(newCatOrder) },
+        testUserId,
+        profile?.restaurant?.id
+      );
+      setNewCatName("");
+      setIsCategoryModalOpen(false);
+      await loadData(profile?.restaurant?.id);
+    } catch (err: any) {
+      alert("Failed to create category: " + err.message);
+    }
+  };
+
+  const handleCreateMenuItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!itemName.trim()) return;
+
+    let targetCatId = itemCatId;
+
+    // If no categories exist or user chose to create inline
+    if (categories.length === 0 || isCreatingInlineCat) {
+      if (!inlineCategoryName.trim()) {
+        alert("Please enter a category name for this dish");
+        return;
+      }
+      try {
+        const createdCat = await api.createCategory(
+          { name: inlineCategoryName.trim(), display_order: 0 },
+          testUserId,
+          profile?.restaurant?.id
+        );
+        targetCatId = createdCat.id;
+      } catch (err: any) {
+        alert("Failed to create category: " + err.message);
+        return;
+      }
+    }
+
+    if (!targetCatId) {
+      alert("Please select or enter a category");
+      return;
+    }
+
+    const parsedPrice = parseFloat(itemPrice);
+    if (isNaN(parsedPrice) || parsedPrice <= 0) {
+      alert("Please enter a valid price");
+      return;
+    }
+    const priceMinor = Math.round(parsedPrice * 100);
+
+    try {
+      await api.createMenuItem(
+        {
+          category_id: targetCatId,
+          name: itemName.trim(),
+          description: itemDesc.trim() || undefined,
+          price_minor: priceMinor,
+          currency: profile?.restaurant?.currency || "INR",
+          prep_time_minutes: Number(itemPrepTime),
+          dietary_flags: itemDietary,
+          initial_photo_url: itemPhotoUrl.trim() || undefined,
+          initial_video_url: itemVideoUrl.trim() || undefined,
+        },
+        testUserId,
+        profile?.restaurant?.id
+      );
+
+      // Reset
+      setItemName("");
+      setItemDesc("");
+      setItemPrice("");
+      setItemPhotoUrl("");
+      setItemVideoUrl("");
+      setInlineCategoryName("");
+      setIsCreatingInlineCat(false);
+      setIsItemModalOpen(false);
+      await loadData(profile?.restaurant?.id);
+    } catch (err: any) {
+      alert("Failed to create menu item: " + err.message);
+    }
+  };
+
+  const handleToggleAvailability = async (item: MenuItemAdmin) => {
+    try {
+      await api.updateMenuItem(
+        item.id,
+        { is_available: !item.is_available },
+        testUserId,
+        profile?.restaurant?.id
+      );
+      setMenuItems((prev) =>
+        prev.map((i) => (i.id === item.id ? { ...i, is_available: !i.is_available } : i))
+      );
+    } catch (err: any) {
+      alert("Failed to update availability: " + err.message);
+    }
+  };
+
+  const handleDeleteItem = async (itemId: string, name: string) => {
+    if (!confirm(`Are you sure you want to delete "${name}" from the menu?`)) return;
+    try {
+      await api.deleteMenuItem(itemId, testUserId, profile?.restaurant?.id);
+      setMenuItems((prev) => prev.filter((i) => i.id !== itemId));
+    } catch (err: any) {
+      alert("Failed to delete item: " + err.message);
+    }
+  };
+
+  const handleAttachMedia = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!targetItemForMedia || !mediaUrlInput.trim()) return;
+
+    setSubmittingMedia(true);
+    try {
+      if (mediaType === "PHOTO") {
+        await api.attachMenuItemAsset(
+          targetItemForMedia.id,
+          {
+            asset_type: "IMAGE",
+            provider_url: mediaUrlInput.trim(),
+          },
+          testUserId,
+          profile?.restaurant?.id
+        );
+      } else {
+        await api.attachMenuItemVideo(
+          targetItemForMedia.id,
+          mediaUrlInput.trim(),
+          testUserId,
+          profile?.restaurant?.id
+        );
+      }
+      setIsMediaModalOpen(false);
+      setMediaUrlInput("");
+      setTargetItemForMedia(null);
+      await loadData();
+    } catch (err: any) {
+      alert("Failed to attach media: " + err.message);
+    } finally {
+      setSubmittingMedia(false);
+    }
+  };
+
+  const toggleDietaryTag = (tag: string) => {
+    setItemDietary((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
+
+  const filteredItems = menuItems.filter((item) => {
+    const matchesCategory =
+      selectedCategoryId === "ALL" || item.category_id === selectedCategoryId;
+    const matchesSearch =
+      !searchQuery ||
+      item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (item.description && item.description.toLowerCase().includes(searchQuery.toLowerCase()));
+    return matchesCategory && matchesSearch;
+  });
+
+  return (
+    <div className="min-h-screen bg-[#F0F2EF] text-[#5C5346] selection:bg-[#E3E0DE] selection:text-[#5C5346] flex flex-col">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-40 w-full border-b border-[#E3E0DE] bg-[#F0F2EF]/90 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <Link
+              href="/"
+              className="w-8 h-8 rounded-xl bg-white border border-[#E3E0DE] flex items-center justify-center text-[#5C5346] hover:bg-[#E3E0DE] transition-colors shadow-xs"
+            >
+              <ChefHat className="w-4 h-4 text-[#5C5346]" />
+            </Link>
+            <RestaurantSwitcher
+              currentRestaurantId={profile?.restaurant?.id}
+              onSelectRestaurant={handleSwitchRestaurant}
+              userId={testUserId}
+            />
+
+            <nav className="hidden md:flex items-center gap-1.5 ml-6">
+              <Link
+                href="/admin/tables"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#7E7465] hover:text-[#5C5346] hover:bg-[#E3E0DE]/50 transition-all flex items-center gap-1.5"
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                <span>Tables & QR</span>
+              </Link>
+              <Link
+                href="/admin/menu"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#8C6057] text-white border border-[#8C6057] flex items-center gap-1.5 shadow-xs"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Menu & Media</span>
+              </Link>
+              <Link
+                href="/admin/orders"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#7E7465] hover:text-[#5C5346] hover:bg-[#E3E0DE]/50 transition-all flex items-center gap-1.5"
+              >
+                <Utensils className="w-3.5 h-3.5" />
+                <span>Live Orders</span>
+              </Link>
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              id="admin-promo-banners-btn"
+              onClick={() => setIsBannerModalOpen(true)}
+              className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#E3E0DE] text-[#5C5346] border border-[#E3E0DE] text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#8C6057]" />
+              <span>Offer Banners 📢</span>
+            </button>
+            <button
+              onClick={() => setIsCategoryModalOpen(true)}
+              className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#E3E0DE] text-[#5C5346] border border-[#E3E0DE] text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#8C6057]" />
+              <span>New Category</span>
+            </button>
+            <button
+              onClick={() => openAddItemModal()}
+              className="px-3.5 py-1.5 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all cute-shadow-glow"
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Add Dish</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto px-6 py-8 flex-1 w-full">
+        {/* Banner */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-xl font-bold text-[#5C5346] tracking-tight flex items-center gap-2">
+              <span>Interactive Menu & Media Studio</span>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#D9EAD6] text-[#3D5A38] border border-[#c5e0c5] font-bold">
+                Live Studio
+              </span>
+            </h1>
+            <p className="text-xs text-[#7E7465] mt-1 font-medium">
+              Curate dishes, upload high-resolution food photography, and attach authentic chef making videos.
+            </p>
+          </div>
+
+          {/* Search Box */}
+          <div className="relative w-full md:w-72">
+            <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8C6057]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search dishes or ingredients..."
+              className="w-full pl-9 pr-3.5 py-2.5 rounded-2xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057] transition-colors shadow-xs"
+            />
+          </div>
+        </div>
+
+        {/* Not Onboarded Alert */}
+        {!loading && !profile && (
+          <div className="max-w-md mx-auto py-16 text-center border-2 border-dashed border-[#E3E0DE] rounded-3xl p-8 my-8 bg-white cute-shadow-sm">
+            <div className="w-12 h-12 rounded-2xl bg-[#D9EAD6] border border-[#D9EAD6] flex items-center justify-center text-[#5C5346] mx-auto mb-4">
+              <ChefHat className="w-6 h-6" />
+            </div>
+            <h2 className="text-base font-bold text-[#5C5346] tracking-tight">No Restaurant Onboarded Yet</h2>
+            <p className="text-xs text-[#7E7465] mt-2 leading-relaxed font-medium">
+              Before creating categories and dishes, please set up your restaurant in the Tables & QR portal.
+            </p>
+            <Link
+              href="/admin/tables"
+              className="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white font-bold text-xs transition-all shadow-xs cute-shadow-glow"
+            >
+              <span>Go to Onboarding</span>
+              <span>&rarr;</span>
+            </Link>
+          </div>
+        )}
+
+        {/* Error Alert */}
+        {error && (
+          <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Category Tabs & Quick Presets */}
+        {profile && (
+          <>
+            {categories.length === 0 ? (
+              <div className="py-6 px-6 mb-8 rounded-3xl bg-white border border-[#E3E0DE] flex flex-col md:flex-row md:items-center justify-between gap-4 cute-shadow-sm">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#D9EAD6] text-[#3D5A38] font-bold text-[10px] uppercase tracking-wider border border-[#c5e0c5]">Setup Tip</span>
+                    <h3 className="text-sm font-bold text-[#5C5346]">No categories created yet for {profile.restaurant.name}</h3>
+                  </div>
+                  <p className="text-xs text-[#7E7465] mt-1 max-w-xl font-medium">
+                    Categories group your menu items into clear sections. Click any popular starter preset below to create it instantly, or make a custom category:
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-3">
+                    {["Fresh Juices", "Shakes & Smoothies", "Pastas & Pizzas", "Quick Bites", "Hot Beverages", "Desserts"].map((sample) => (
+                      <button
+                        key={sample}
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await api.createCategory({ name: sample, display_order: 0 }, testUserId, profile?.restaurant?.id);
+                            await loadData(profile?.restaurant?.id);
+                          } catch (err: any) {
+                            alert(err?.message || "Failed to create category");
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-xl bg-[#F0F2EF] hover:bg-[#E3E0DE] border border-[#E3E0DE] text-xs font-semibold text-[#5C5346] transition-all flex items-center gap-1"
+                      >
+                        <Plus className="w-3 h-3 text-[#8C6057]" />
+                        <span>{sample}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCategoryModalOpen(true)}
+                  className="px-4 py-2 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white font-bold text-xs transition-all shadow-xs flex items-center justify-center gap-1.5 whitespace-nowrap self-start md:self-center cute-shadow-glow"
+                >
+                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>Custom Category</span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-3 mb-6 scrollbar-none border-b border-[#E3E0DE]">
+                <button
+                  onClick={() => setSelectedCategoryId("ALL")}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                    selectedCategoryId === "ALL"
+                      ? "bg-[#8C6057] text-white shadow-xs"
+                      : "bg-white border border-[#E3E0DE] text-[#7E7465] hover:text-[#5C5346] hover:bg-[#F0F2EF]"
+                  }`}
+                >
+                  All Items ({menuItems.length})
+                </button>
+                {categories.map((cat) => {
+                  const count = menuItems.filter((i) => i.category_id === cat.id).length;
+                  return (
+                    <button
+                      key={cat.id}
+                      onClick={() => setSelectedCategoryId(cat.id)}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                        selectedCategoryId === cat.id
+                          ? "bg-[#8C6057] text-white shadow-xs"
+                          : "bg-white border border-[#E3E0DE] text-[#7E7465] hover:text-[#5C5346] hover:bg-[#F0F2EF]"
+                      }`}
+                    >
+                      {cat.name} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+        {/* Dishes Grid */}
+        {loading ? (
+          <div className="py-24 text-center text-[#7E7465]">
+            <div className="w-7 h-7 border-2 border-[#E3E0DE] border-t-[#8C6057] rounded-full animate-spin mx-auto mb-3" />
+            <p className="text-xs font-medium">Loading culinary catalog...</p>
+          </div>
+        ) : filteredItems.length === 0 ? (
+          <div className="py-24 text-center border-2 border-dashed border-[#E3E0DE] rounded-3xl bg-white cute-shadow-sm">
+            <ChefHat className="w-10 h-10 mx-auto text-[#8C6057] mb-3" />
+            <h3 className="text-sm font-bold text-[#5C5346] mb-1">No menu items found</h3>
+            <p className="text-xs text-[#7E7465] max-w-sm mx-auto mb-6 font-medium">
+              Get started by adding your first culinary dish with interactive 3D model links and chef preparation videos.
+            </p>
+            <button
+              onClick={() => openAddItemModal()}
+              className="px-4 py-2 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold shadow-xs cute-shadow-glow"
+            >
+              Add First Dish
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredItems.map((item) => {
+              const photoAsset = item.assets.find((a) => a.asset_type === "IMAGE");
+              const modelAsset = item.assets.find((a) => a.asset_type === "MODEL_3D");
+              const activeVideo = item.videos?.[0];
+              const formattedPrice = `${item.currency === "INR" ? "₹" : "$"}${(item.price_minor / 100).toFixed(2)}`;
+
+              return (
+                <div
+                  key={item.id}
+                  className={`rounded-3xl border transition-all flex flex-col justify-between overflow-hidden bg-white cute-shadow-sm ${
+                    item.is_available
+                      ? "border-[#E3E0DE] hover:border-[#8C6057]/50"
+                      : "border-red-200 opacity-75 bg-rose-50/20"
+                  }`}
+                >
+                  {/* Top Media Bar */}
+                  <div className="relative h-44 w-full bg-[#F0F2EF] overflow-hidden">
+                    {photoAsset ? (
+                      <img
+                        src={photoAsset.provider_url}
+                        alt={item.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center text-[#7E7465] bg-[#F0F2EF]">
+                        <ChefHat className="w-10 h-10 mb-2 text-[#A89F91]" />
+                        <span className="text-[10px] uppercase font-bold tracking-wider text-[#7E7465]">
+                          Culinary Special
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Availability Badge */}
+                    <div className="absolute top-2.5 right-2.5">
+                      <button
+                        onClick={() => handleToggleAvailability(item)}
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-all shadow-xs ${
+                          item.is_available
+                            ? "bg-[#D9EAD6] text-[#3D5A38] border border-[#c5e0c5]"
+                            : "bg-white text-[#7E7465] border border-[#E3E0DE]"
+                        }`}
+                      >
+                        {item.is_available ? "In Stock" : "Sold Out"}
+                      </button>
+                    </div>
+
+                    {/* Video Floating Tags */}
+                    <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5">
+                      {activeVideo && (
+                        <span className="px-2 py-0.5 rounded-md bg-[#8C6057]/90 backdrop-blur-md text-white font-semibold text-[10px] flex items-center gap-1">
+                          {activeVideo.platform === "INSTAGRAM_REEL" ? (
+                            <InstagramIcon className="w-3 h-3 text-white" />
+                          ) : (
+                            <YoutubeIcon className="w-3 h-3 text-white" />
+                          )}
+                          <span>Making Reel</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Body Content */}
+                  <div className="p-4 flex-1 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-1.5">
+                        <h3 className="font-bold text-sm text-[#5C5346]">{item.name}</h3>
+                        <span className="text-sm font-extrabold text-[#5C5346] shrink-0">
+                          {formattedPrice}
+                        </span>
+                      </div>
+
+                      {item.description && (
+                        <p className="text-xs text-[#7E7465] line-clamp-2 mb-3 leading-relaxed">
+                          {item.description}
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-1.5 mb-4 text-[11px] text-[#7E7465]">
+                        <span className="flex items-center gap-1 text-[#7E7465] font-semibold">
+                          <Clock className="w-3 h-3 text-[#8C6057]" />
+                          {item.prep_time_minutes} mins
+                        </span>
+                        {item.dietary_flags.map((flag) => (
+                          <span
+                            key={flag}
+                            className="px-2 py-0.5 rounded-md bg-[#D9EAD6] border border-[#c5e0c5] text-[#3D5A38] font-bold text-[10px]"
+                          >
+                            {flag}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Bottom Action Bar */}
+                    <div className="pt-3 border-t border-[#E3E0DE] flex items-center justify-between">
+                      <button
+                        onClick={() => {
+                          setTargetItemForMedia(item);
+                          setIsMediaModalOpen(true);
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-[#F0F2EF] hover:bg-[#E3E0DE] text-xs font-semibold text-[#5C5346] flex items-center gap-1.5 transition-colors border border-[#E3E0DE]"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-[#8C6057]" />
+                        <span>Link Photo / Video</span>
+                      </button>
+
+                      <button
+                        onClick={() => handleDeleteItem(item.id, item.name)}
+                        className="p-1.5 rounded-xl bg-[#F0F2EF] hover:bg-rose-50 text-[#7E7465] hover:text-rose-600 transition-colors"
+                        title="Delete Dish"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        </>
+        )}
+      </main>
+
+      {/* MODAL 1: Create Category */}
+      {mounted && isCategoryModalOpen && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#433C32]/60 backdrop-blur-sm overflow-y-auto animate-fadeIn">
+          <div className="w-full max-w-md bg-white border border-[#E3E0DE] rounded-3xl p-6 shadow-2xl my-8">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-bold text-[#5C5346] flex items-center gap-2">
+                <Layers className="w-4 h-4 text-[#8C6057]" />
+                Add Menu Category
+              </h2>
+              <button
+                onClick={() => setIsCategoryModalOpen(false)}
+                className="w-7 h-7 rounded-full bg-[#F0F2EF] hover:bg-[#E3E0DE] flex items-center justify-center text-[#5C5346]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateCategory} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-[#5C5346] mb-1.5">
+                  Category Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Wood-Fired Pizzas, Fresh Juices"
+                  value={newCatName}
+                  onChange={(e) => setNewCatName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#5C5346] mb-1.5">
+                  Display Order Priority
+                </label>
+                <input
+                  type="number"
+                  value={newCatOrder}
+                  onChange={(e) => setNewCatOrder(Number(e.target.value))}
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] focus:outline-none focus:border-[#8C6057]"
+                />
+                <span className="text-[10px] text-[#7E7465] mt-1 block">
+                  Lower numbers appear first on the guest menu.
+                </span>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setIsCategoryModalOpen(false)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#7E7465] hover:text-[#5C5346]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold shadow-sm transition-all cute-shadow-glow"
+                >
+                  Save Category
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* MODAL 2: Create Dish */}
+      {mounted && isItemModalOpen && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#433C32]/60 backdrop-blur-sm overflow-y-auto animate-fadeIn">
+          <div className="w-full max-w-xl bg-white border border-[#E3E0DE] rounded-3xl p-6 shadow-2xl my-8">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-bold text-[#5C5346] flex items-center gap-2">
+                <ChefHat className="w-4 h-4 text-[#8C6057]" />
+                Add New Dish
+              </h2>
+              <button
+                onClick={() => setIsItemModalOpen(false)}
+                className="w-7 h-7 rounded-full bg-[#F0F2EF] hover:bg-[#E3E0DE] flex items-center justify-center text-[#5C5346]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateMenuItem} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-[#5C5346]">
+                      Category *
+                    </label>
+                    {categories.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsCreatingInlineCat(!isCreatingInlineCat);
+                          if (!isCreatingInlineCat) {
+                            setInlineCategoryName("");
+                          } else {
+                            setItemCatId(categories[0]?.id || "");
+                          }
+                        }}
+                        className="text-[11px] text-[#8C6057] hover:underline font-bold"
+                      >
+                        {isCreatingInlineCat ? "← Choose existing" : "+ New Category"}
+                      </button>
+                    )}
+                  </div>
+
+                  {categories.length === 0 || isCreatingInlineCat ? (
+                    <div>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Pastas, Fresh Juices, Pizzas"
+                        value={inlineCategoryName}
+                        onChange={(e) => setInlineCategoryName(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
+                      />
+                      <span className="text-[10px] text-[#7E7465] mt-1 block">
+                        Category will be created automatically with this dish.
+                      </span>
+                      <div className="flex flex-wrap gap-1 mt-1.5">
+                        {["Fresh Juices", "Shakes & Smoothies", "Pastas & Pizzas", "Quick Bites", "Hot Beverages", "Desserts"].map((sample) => (
+                          <button
+                            key={sample}
+                            type="button"
+                            onClick={() => setInlineCategoryName(sample)}
+                            className="px-2 py-0.5 rounded-lg text-[10px] bg-[#F0F2EF] hover:bg-[#E3E0DE] text-[#5C5346] font-semibold border border-[#E3E0DE] transition-colors"
+                          >
+                            + {sample}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <select
+                      value={itemCatId}
+                      onChange={(e) => {
+                        if (e.target.value === "__NEW__") {
+                          setIsCreatingInlineCat(true);
+                          setInlineCategoryName("");
+                        } else {
+                          setItemCatId(e.target.value);
+                        }
+                      }}
+                      required
+                      className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] font-semibold focus:outline-none focus:border-[#8C6057]"
+                    >
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                      <option value="__NEW__" className="text-[#8C6057] font-bold">
+                        + Add New Category...
+                      </option>
+                    </select>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#5C5346] mb-1">
+                    Dish Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Truffle Infused Tagliolini"
+                    value={itemName}
+                    onChange={(e) => setItemName(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#5C5346] mb-1">
+                  Description
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Fresh hand-rolled pasta tossed in black truffle emulsion, 24-month aged parmigiano reggiano..."
+                  value={itemDesc}
+                  onChange={(e) => setItemDesc(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057] resize-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-[#5C5346] mb-1">
+                    Price ({profile?.restaurant?.currency || "INR"}) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    placeholder="520.00"
+                    value={itemPrice}
+                    onChange={(e) => setItemPrice(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
+                  />
+                  <span className="text-[10px] text-[#7E7465] mt-1 block font-medium">
+                    Saved in minor units to prevent rounding errors.
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#5C5346] mb-1">
+                    Prep Time (Minutes)
+                  </label>
+                  <input
+                    type="number"
+                    value={itemPrepTime}
+                    onChange={(e) => setItemPrepTime(Number(e.target.value))}
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] focus:outline-none focus:border-[#8C6057]"
+                  />
+                </div>
+              </div>
+
+              {/* Dietary Tags */}
+              <div>
+                <label className="block text-xs font-bold text-[#5C5346] mb-1.5">
+                  Dietary Tags
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {["Vegetarian", "Non-Veg", "Vegan", "Gluten-Free", "Spicy", "Chef's Special"].map((tag) => {
+                    const active = itemDietary.includes(tag);
+                    return (
+                      <button
+                        type="button"
+                        key={tag}
+                        onClick={() => toggleDietaryTag(tag)}
+                        className={`px-3 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
+                          active
+                            ? "bg-[#8C6057] text-white shadow-xs"
+                            : "bg-[#F0F2EF] text-[#7E7465] border border-[#E3E0DE] hover:text-[#5C5346]"
+                        }`}
+                      >
+                        {active && <Check className="w-3 h-3 text-white" />}
+                        <span>{tag}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Photo URL */}
+              <div>
+                <label className="block text-xs font-bold text-[#5C5346] mb-1">
+                  Dish Photo URL (Optional)
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://images.unsplash.com/photo-..."
+                  value={itemPhotoUrl}
+                  onChange={(e) => setItemPhotoUrl(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
+                />
+                {/* Photo Presets */}
+                <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                  <span className="text-[10px] text-[#7E7465] font-semibold mr-1">Presets:</span>
+                  {SAMPLE_PHOTO_PRESETS.map((preset) => (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() => setItemPhotoUrl(preset.url)}
+                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#E3E0DE] border border-[#E3E0DE] text-[10px] font-semibold text-[#5C5346] transition-colors"
+                    >
+                      {preset.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Instagram / YouTube Video URL Section */}
+              <div className="p-4 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE]">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-bold text-[#5C5346] flex items-center gap-1.5">
+                    <Play className="w-4 h-4 text-[#8C6057]" />
+                    Chef Preparation / Making Video URL (Instagram / YouTube)
+                  </label>
+                  <span className="text-[10px] text-[#7E7465] font-semibold">Social Reels</span>
+                </div>
+                <input
+                  type="url"
+                  placeholder="https://www.instagram.com/reel/... or https://youtube.com/shorts/..."
+                  value={itemVideoUrl}
+                  onChange={(e) => setItemVideoUrl(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057] mb-2"
+                />
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] text-[#7E7465] font-semibold mr-1">Samples:</span>
+                  {SAMPLE_VIDEO_PRESETS.map((preset) => (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() => setItemVideoUrl(preset.url)}
+                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#E3E0DE] border border-[#E3E0DE] text-[10px] font-semibold text-[#5C5346] transition-colors"
+                    >
+                      {preset.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Footer Buttons */}
+              <div className="flex items-center justify-end gap-2.5 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setIsItemModalOpen(false)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#7E7465] hover:text-[#5C5346]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold shadow-sm transition-all cute-shadow-glow"
+                >
+                  Create Culinary Dish
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* MODAL 3: Attach Photo or Video to Existing Item */}
+      {mounted && isMediaModalOpen && targetItemForMedia && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#433C32]/60 backdrop-blur-sm overflow-y-auto animate-fadeIn">
+          <div className="w-full max-w-md bg-white border border-[#E3E0DE] rounded-3xl p-6 shadow-2xl my-8">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-base font-bold text-[#5C5346] flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#8C6057]" />
+                  Link Media to {targetItemForMedia.name}
+                </h2>
+                <p className="text-xs text-[#7E7465] mt-0.5 font-medium">
+                  Attach high-resolution dish photo or Instagram/YouTube making video.
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  setIsMediaModalOpen(false);
+                  setTargetItemForMedia(null);
+                }}
+                className="w-7 h-7 rounded-full bg-[#F0F2EF] hover:bg-[#E3E0DE] flex items-center justify-center text-[#5C5346]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAttachMedia} className="space-y-4">
+              {/* Media Type Switcher */}
+              <div className="flex rounded-2xl bg-[#F0F2EF] p-1 border border-[#E3E0DE]">
+                <button
+                  type="button"
+                  onClick={() => setMediaType("PHOTO")}
+                  className={`flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                    mediaType === "PHOTO"
+                      ? "bg-white text-[#5C5346] shadow-xs"
+                      : "text-[#7E7465] hover:text-[#5C5346]"
+                  }`}
+                >
+                  <ImageIcon className="w-3.5 h-3.5 text-[#8C6057]" />
+                  <span>Dish Photo</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMediaType("VIDEO")}
+                  className={`flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                    mediaType === "VIDEO"
+                      ? "bg-white text-[#5C5346] shadow-xs"
+                      : "text-[#7E7465] hover:text-[#5C5346]"
+                  }`}
+                >
+                  <Play className="w-3.5 h-3.5 text-[#8C6057]" />
+                  <span>Making Video / Reel</span>
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#5C5346] mb-1">
+                  {mediaType === "PHOTO" ? "Dish Photo Image URL" : "Instagram Reel / YouTube URL"}
+                </label>
+                <input
+                  type="url"
+                  required
+                  placeholder={
+                    mediaType === "PHOTO"
+                      ? "https://images.unsplash.com/photo-..."
+                      : "https://www.instagram.com/reel/... or https://youtube.com/..."
+                  }
+                  value={mediaUrlInput}
+                  onChange={(e) => setMediaUrlInput(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057] mb-2"
+                />
+
+                {/* Quick Presets */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] text-[#7E7465] font-semibold mr-1">Presets:</span>
+                  {(mediaType === "PHOTO" ? SAMPLE_PHOTO_PRESETS : SAMPLE_VIDEO_PRESETS).map((preset) => (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() => setMediaUrlInput(preset.url)}
+                      className="px-2.5 py-1 rounded-lg bg-[#F0F2EF] hover:bg-[#E3E0DE] border border-[#E3E0DE] text-[10px] font-semibold text-[#5C5346] transition-colors"
+                    >
+                      {preset.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMediaModalOpen(false);
+                    setTargetItemForMedia(null);
+                  }}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#7E7465] hover:text-[#5C5346]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingMedia}
+                  className="px-4 py-2.5 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold shadow-sm disabled:opacity-50 transition-all cute-shadow-glow"
+                >
+                  {submittingMedia ? "Attaching..." : "Attach Media"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Promo & Offer Banners Manager Modal for Cafe Owner */}
+      <PromoBannerManagerModal
+        isOpen={isBannerModalOpen}
+        onClose={() => setIsBannerModalOpen(false)}
+        userId={profile?.user_id || "owner"}
+        restaurantId={profile?.restaurant?.id}
+        categories={categories}
+      />
+    </div>
+  );
+}

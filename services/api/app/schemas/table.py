@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
+from services.api.app.schemas.menu import PublicMenuResponse
 
 
 class TableCreate(BaseModel):
@@ -34,3 +35,4 @@ class TablePublicContext(BaseModel):
     table_id: uuid.UUID
     table_number: str
     qr_token: str
+    menu: Optional[PublicMenuResponse] = None

@@ -1,50 +1,63 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0b0f17;
-  --surface: #121824;
-  --surface-hover: #1a2233;
-  --surface-card: #151d2c;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-focus: rgba(245, 158, 11, 0.4);
-  --primary: #f59e0b;
-  --primary-hover: #d97706;
-  --primary-glow: rgba(245, 158, 11, 0.2);
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
-  --text-dim: #64748b;
-  --success: #10b981;
-  --danger: #ef4444;
+  --stone-brown: #5C5346;
+  --stone-brown-dark: #433C32;
+  --stone-brown-muted: #7E7465;
+  --honeydew: #D9EAD6;
+  --honeydew-dark: #375333;
+  --white-smoke: #F0F2EF;
+  --alabaster-grey: #E3E0DE;
+  --alabaster-dark: #CBC6C2;
+  --smoky-rose: #8C6057;
+  --smoky-rose-light: #9F7066;
+  --smoky-rose-dark: #6E463E;
+
+  --background: #F0F2EF;
+  --surface: #FFFFFF;
+  --surface-card: #FFFFFF;
+  --border-subtle: #E3E0DE;
+  --primary: #8C6057;
+  --text-main: #5C5346;
+  --text-muted: #7E7465;
+  --text-dim: #9E9486;
+  --success: #3D6B35;
 }
 
 body {
-  background: var(--background);
-  color: var(--text-main);
+  background: #F0F2EF;
+  color: #5C5346;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Glassmorphism utility */
+/* Minimalist & Cute Cafe panels */
 .glass-panel {
-  background: rgba(18, 24, 36, 0.75);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--border-subtle);
+  background: rgba(240, 242, 239, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid #E3E0DE;
 }
 
 .glass-card {
-  background: rgba(21, 29, 44, 0.65);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid var(--border-subtle);
+  background: #FFFFFF;
+  border: 1px solid #E3E0DE;
+}
+
+.cute-shadow-sm {
+  box-shadow: 0 4px 18px -2px rgba(92, 83, 70, 0.08), 0 2px 6px -1px rgba(92, 83, 70, 0.04);
+}
+
+.cute-shadow-glow {
+  box-shadow: 0 10px 28px -4px rgba(140, 96, 87, 0.28), 0 4px 12px -2px rgba(217, 234, 214, 0.4);
 }
 
 /* Custom modern scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
@@ -52,10 +65,23 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.12);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+@keyframes gentle-bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.animate-gentle-bounce {
+  animation: gentle-bounce 2.5s ease-in-out infinite;
 }

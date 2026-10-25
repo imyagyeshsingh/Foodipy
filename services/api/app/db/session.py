@@ -6,14 +6,37 @@ from sqlalchemy.ext.asyncio import (
 )
 from services.api.app.core.config import settings
 
+import ssl
+try:
+    import certifi
+    cafile = certifi.where()
+except ImportError:
+    cafile = None
+
+# Build engine connection arguments dynamically
+connect_args = {}
+if "sqlite" not in settings.DATABASE_URL:
+    if cafile:
+        connect_args["ssl"] = ssl.create_default_context(cafile=cafile)
+    if "pooler" in settings.DATABASE_URL or "neon.tech" in settings.DATABASE_URL:
+        connect_args["statement_cache_size"] = 0
+
 # Engine configuration with connection pooling
+engine_kwargs = {
+    "echo": (settings.ENVIRONMENT == "development" and settings.LOG_LEVEL == "DEBUG"),
+    "future": True,
+}
+if connect_args:
+    engine_kwargs["connect_args"] = connect_args
+
+if "sqlite" not in settings.DATABASE_URL:
+    engine_kwargs["pool_size"] = settings.DB_POOL_SIZE
+    engine_kwargs["max_overflow"] = settings.DB_MAX_OVERFLOW
+    engine_kwargs["pool_timeout"] = settings.DB_POOL_TIMEOUT
+
 engine = create_async_engine(
     settings.DATABASE_URL,
-    pool_size=settings.DB_POOL_SIZE if "sqlite" not in settings.DATABASE_URL else None,
-    max_overflow=settings.DB_MAX_OVERFLOW if "sqlite" not in settings.DATABASE_URL else None,
-    pool_timeout=settings.DB_POOL_TIMEOUT if "sqlite" not in settings.DATABASE_URL else None,
-    echo=(settings.ENVIRONMENT == "development" and settings.LOG_LEVEL == "DEBUG"),
-    future=True,
+    **engine_kwargs
 )
 
 AsyncSessionLocal = async_sessionmaker(

@@ -1,25 +1,42 @@
+import uuid
 import pytest
 from httpx import AsyncClient
 
 
 @pytest.mark.asyncio
 async def test_tenant_onboarding_and_table_lifecycle(client: AsyncClient):
-    # 1. Onboard Restaurant A with Owner Alice
+    uid_a = uuid.uuid4().hex[:6]
+    slug_a = f"aura-bistro-{uid_a}"
+    user_a = f"user_alice_{uid_a}"
+
+    uid_b = uuid.uuid4().hex[:6]
+    slug_b = f"cafe-nova-{uid_b}"
+    user_b = f"user_bob_{uid_b}"
+
+    # 1. Verify unprivileged caller cannot onboard a cafe
+    unauth_onboard = await client.post(
+        "/api/v1/restaurant/onboard",
+        json={"name": "Aura Bistro", "slug": slug_a, "currency": "INR"},
+        headers={"X-User-ID": user_a},
+    )
+    assert unauth_onboard.status_code == 403
+
+    # 1b. Onboard Restaurant A with Master Admin Key & Owner Alice
     res_a = await client.post(
         "/api/v1/restaurant/onboard",
-        json={"name": "Aura Bistro", "slug": "aura-bistro", "currency": "INR"},
-        headers={"X-User-ID": "user_alice"},
+        json={"name": "Aura Bistro", "slug": slug_a, "currency": "INR"},
+        headers={"X-User-ID": user_a, "X-Master-Admin-Key": "AURADINE_SUPER_ADMIN_2026"},
     )
     assert res_a.status_code == 201
     rest_a_data = res_a.json()
-    assert rest_a_data["slug"] == "aura-bistro"
+    assert rest_a_data["slug"] == slug_a
     rest_a_id = rest_a_data["id"]
 
-    # 2. Onboard Restaurant B with Owner Bob
+    # 2. Onboard Restaurant B with Master Admin Key & Owner Bob
     res_b = await client.post(
         "/api/v1/restaurant/onboard",
-        json={"name": "Cafe Nova", "slug": "cafe-nova", "currency": "INR"},
-        headers={"X-User-ID": "user_bob"},
+        json={"name": "Cafe Nova", "slug": slug_b, "currency": "INR"},
+        headers={"X-User-ID": user_b, "X-Master-Admin-Key": "AURADINE_SUPER_ADMIN_2026"},
     )
     assert res_b.status_code == 201
     rest_b_data = res_b.json()
@@ -29,7 +46,7 @@ async def test_tenant_onboarding_and_table_lifecycle(client: AsyncClient):
     table_res = await client.post(
         "/api/v1/restaurant/tables",
         json={"table_number": "Table 1"},
-        headers={"X-User-ID": "user_alice", "X-Restaurant-ID": rest_a_id},
+        headers={"X-User-ID": user_a, "X-Restaurant-ID": rest_a_id},
     )
     assert table_res.status_code == 201
     table_data = table_res.json()
@@ -42,7 +59,7 @@ async def test_tenant_onboarding_and_table_lifecycle(client: AsyncClient):
     # 4. List tables for Restaurant A
     list_a = await client.get(
         "/api/v1/restaurant/tables",
-        headers={"X-User-ID": "user_alice", "X-Restaurant-ID": rest_a_id},
+        headers={"X-User-ID": user_a, "X-Restaurant-ID": rest_a_id},
     )
     assert list_a.status_code == 200
     assert len(list_a.json()) >= 1
@@ -51,7 +68,7 @@ async def test_tenant_onboarding_and_table_lifecycle(client: AsyncClient):
     # 5. Multi-Tenant Isolation: Restaurant B cannot see Restaurant A's table
     list_b = await client.get(
         "/api/v1/restaurant/tables",
-        headers={"X-User-ID": "user_bob", "X-Restaurant-ID": rest_b_id},
+        headers={"X-User-ID": user_b, "X-Restaurant-ID": rest_b_id},
     )
     assert list_b.status_code == 200
     assert all(t["id"] != table_id for t in list_b.json())
@@ -60,7 +77,7 @@ async def test_tenant_onboarding_and_table_lifecycle(client: AsyncClient):
     bad_patch = await client.patch(
         f"/api/v1/restaurant/tables/{table_id}",
         json={"table_number": "Hacked Table"},
-        headers={"X-User-ID": "user_bob", "X-Restaurant-ID": rest_b_id},
+        headers={"X-User-ID": user_b, "X-Restaurant-ID": rest_b_id},
     )
     assert bad_patch.status_code == 404
 
@@ -68,7 +85,7 @@ async def test_tenant_onboarding_and_table_lifecycle(client: AsyncClient):
     pub_res = await client.get(f"/api/v1/public/tables/{qr_token}/context")
     assert pub_res.status_code == 200
     pub_data = pub_res.json()
-    assert pub_data["restaurant_slug"] == "aura-bistro"
+    assert pub_data["restaurant_slug"] == slug_a
     assert pub_data["restaurant_name"] == "Aura Bistro"
     assert pub_data["table_number"] == "Table 1"
     assert pub_data["currency"] == "INR"
@@ -77,7 +94,7 @@ async def test_tenant_onboarding_and_table_lifecycle(client: AsyncClient):
     patch_inactive = await client.patch(
         f"/api/v1/restaurant/tables/{table_id}",
         json={"is_active": False},
-        headers={"X-User-ID": "user_alice", "X-Restaurant-ID": rest_a_id},
+        headers={"X-User-ID": user_a, "X-Restaurant-ID": rest_a_id},
     )
     assert patch_inactive.status_code == 200
     assert patch_inactive.json()["is_active"] is False
@@ -89,7 +106,7 @@ async def test_tenant_onboarding_and_table_lifecycle(client: AsyncClient):
     patch_cycle = await client.patch(
         f"/api/v1/restaurant/tables/{table_id}",
         json={"is_active": True, "cycle_qr_token": True},
-        headers={"X-User-ID": "user_alice", "X-Restaurant-ID": rest_a_id},
+        headers={"X-User-ID": user_a, "X-Restaurant-ID": rest_a_id},
     )
     assert patch_cycle.status_code == 200
     new_qr_token = patch_cycle.json()["qr_token"]

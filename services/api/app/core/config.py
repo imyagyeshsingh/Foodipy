@@ -1,11 +1,16 @@
+import urllib.parse
+from pathlib import Path
 from typing import List, Union
 from pydantic import AnyHttpUrl, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_api_dir = Path(__file__).resolve().parents[2]
+_root_dir = Path(__file__).resolve().parents[3]
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(".env", str(_api_dir / ".env"), str(_root_dir / ".env")),
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",
@@ -27,6 +32,7 @@ class Settings(BaseSettings):
 
     # Security
     SECRET_KEY: str = "temporary-development-secret-key-32-chars-minimum"
+    SUPER_ADMIN_KEY: str = "FOODIPY_SUPER_ADMIN_2026"
     ALLOWED_ORIGINS: List[str] = [
         "http://localhost:3000",
         "http://127.0.0.1:3000",
@@ -44,6 +50,28 @@ class Settings(BaseSettings):
         elif isinstance(v, (list, str)):
             return v
         raise ValueError(v)
+
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def normalize_database_url(cls, v: str) -> str:
+        if not isinstance(v, str):
+            return v
+        url = v.strip()
+        # Convert postgresql:// or postgres:// to postgresql+asyncpg://
+        if url.startswith("postgresql://"):
+            url = "postgresql+asyncpg://" + url[len("postgresql://"):]
+        elif url.startswith("postgres://"):
+            url = "postgresql+asyncpg://" + url[len("postgres://"):]
+
+        # Strip libpq-specific query arguments that asyncpg does not accept as kwargs
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.query:
+            query_params = urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
+            unsupported = {"sslmode", "channel_binding", "target_session_attrs", "gssencmode"}
+            filtered = [(k, val) for k, val in query_params if k.lower() not in unsupported]
+            new_query = urllib.parse.urlencode(filtered)
+            url = urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path, new_query, parsed.fragment))
+        return url
 
 
 settings = Settings()
