@@ -85,3 +85,18 @@ body {
 .animate-gentle-bounce {
   animation: gentle-bounce 2.5s ease-in-out infinite;
 }
+
+@keyframes scanTopBottom {
+  0%, 100% {
+    top: 5%;
+  }
+  50% {
+    top: 92%;
+  }
+}
+
+.animate-scanTopBottom {
+  position: absolute;
+  animation: scanTopBottom 2s ease-in-out infinite;
+}
+

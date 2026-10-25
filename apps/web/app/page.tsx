@@ -29,6 +29,7 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import { playNotificationChime } from "@/lib/useWebSocket";
+import SystemDemoModal from "@/components/demo/SystemDemoModal";
 
 // Interactive Simulation Order Steps
 const SIMULATION_STEPS = [
@@ -40,6 +41,9 @@ const SIMULATION_STEPS = [
 ];
 
 export default function LandingPage() {
+  // --- System Demo Walkthrough Modal State ---
+  const [isSystemDemoOpen, setIsSystemDemoOpen] = useState(false);
+
   // --- Interactive Phone Mockup State ---
   const [activePhoneTab, setActivePhoneTab] = useState<"PHOTO" | "VIDEO" | "ORDER">("PHOTO");
   const [selectedDemoDish, setSelectedDemoDish] = useState<"truffle_pizza" | "mango_shake" | "smoke_mocktail">("truffle_pizza");
@@ -165,7 +169,15 @@ export default function LandingPage() {
           <nav className="hidden md:flex items-center gap-8 text-xs font-semibold text-[#7E7465]">
             <a href="#what-we-do" className="hover:text-[#5C5346] transition-colors">What We Do</a>
             <a href="#differentiators" className="hover:text-[#5C5346] transition-colors">Why Foodipy</a>
-            <a href="#interactive-demo" className="hover:text-[#5C5346] transition-colors">Interactive Demo</a>
+            <button
+              onClick={() => setIsSystemDemoOpen(true)}
+              className="hover:text-[#5C5346] transition-colors flex items-center gap-1.5 cursor-pointer font-semibold text-xs text-[#7E7465]"
+            >
+              <span>Watch Demo</span>
+              <span className="w-4 h-4 rounded-full bg-[#8C6057]/15 text-[#8C6057] flex items-center justify-center">
+                <Play className="w-2 h-2 fill-current ml-0.5" />
+              </span>
+            </button>
             <a href="#roi-calculator" className="hover:text-[#5C5346] transition-colors">ROI Calculator</a>
             <a href="#faq" className="hover:text-[#5C5346] transition-colors">FAQ</a>
           </nav>
@@ -212,13 +224,15 @@ export default function LandingPage() {
 
             {/* Hero CTA Button Row */}
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-2">
-              <a
-                href="#interactive-demo"
-                className="px-6 py-3 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white font-bold text-xs transition-all flex items-center gap-2 shadow-xs cute-shadow-glow"
+              <button
+                onClick={() => setIsSystemDemoOpen(true)}
+                className="px-6 py-3 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white font-bold text-xs transition-all flex items-center gap-2.5 shadow-xs cute-shadow-glow group cursor-pointer"
               >
-                <span>Explore Interactive Demo</span>
-                <ArrowRight className="w-4 h-4" />
-              </a>
+                <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Play className="w-2.5 h-2.5 fill-white text-white ml-0.5" />
+                </span>
+                <span>Watch Demo</span>
+              </button>
 
               <a
                 href="#roi-calculator"
@@ -921,6 +935,12 @@ export default function LandingPage() {
           </p>
         </div>
       </footer>
+
+      {/* System Walkthrough Demo Modal */}
+      <SystemDemoModal
+        isOpen={isSystemDemoOpen}
+        onClose={() => setIsSystemDemoOpen(false)}
+      />
     </div>
   );
 }
