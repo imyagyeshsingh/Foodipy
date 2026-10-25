@@ -41,31 +41,12 @@ export default function TablesManagementPage() {
   // Selected QR modal
   const [selectedQrTable, setSelectedQrTable] = useState<TableItem | null>(null);
 
-  // Dynamic host IP detection for phone QR scanning
-  const [hostIp, setHostIp] = useState<string>("10.191.191.198");
-
-  useEffect(() => {
-    // Dynamically resolve actual LAN Wi-Fi IP from server
-    fetch("/api/host-ip")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.ip && data.ip !== "127.0.0.1") {
-          setHostIp(data.ip);
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  // Resolve base URL for mobile QR code scanning
+  // Resolve base URL for QR code scanning (always uses current production or dev origin)
   const getQrBaseUrl = () => {
     if (typeof window !== "undefined") {
-      const hostname = window.location.hostname;
-      if (hostname !== "localhost" && hostname !== "127.0.0.1") {
-        const port = window.location.port ? `:${window.location.port}` : "";
-        return `${window.location.protocol}//${hostname}${port}`;
-      }
+      return window.location.origin;
     }
-    return `http://${hostIp}:3001`;
+    return "";
   };
 
   async function loadData(targetRestaurantId?: string) {
@@ -308,36 +289,6 @@ export default function TablesManagementPage() {
                   <Plus className="w-3.5 h-3.5" />
                   Add Table
                 </button>
-              </div>
-            </div>
-
-            {/* Mobile Phone QR Scanning Connectivity Banner */}
-            <div className="mb-6 p-4 rounded-3xl bg-white border border-[#D9EAD6] flex flex-col sm:flex-row sm:items-center justify-between gap-3 cute-shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-[#D9EAD6] border border-[#D9EAD6] flex items-center justify-center text-[#5C5346] shrink-0">
-                  <QrCode className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-[#5C5346] flex items-center gap-1.5 flex-wrap">
-                    <span>Mobile Phone Scanning Target:</span>
-                    <span className="font-mono text-[#8C6057] font-bold text-xs px-2 py-0.5 rounded-lg bg-[#F0F2EF] border border-[#E3E0DE]">
-                      {getQrBaseUrl()}
-                    </span>
-                  </h4>
-                  <p className="text-[11px] text-[#7E7465] mt-1 font-medium">
-                    Connect your phone to the same Wi-Fi network to scan and test table orders.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 self-start sm:self-auto">
-                <span className="text-[11px] text-[#7E7465] font-bold">Wi-Fi IP:</span>
-                <input
-                  type="text"
-                  value={hostIp}
-                  onChange={(e) => setHostIp(e.target.value.trim())}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] font-mono w-36 text-center focus:outline-none focus:border-[#8C6057]"
-                  title="Edit Wi-Fi IP address"
-                />
               </div>
             </div>
 
