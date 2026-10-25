@@ -72,23 +72,20 @@ export default function TablesManagementPage() {
     setLoading(true);
     setError(null);
     try {
-      try {
-        const savedId =
-          targetRestaurantId ||
-          (typeof window !== "undefined" ? localStorage.getItem("active_restaurant_id") || undefined : undefined);
-        const currentTenant = await api.getRestaurantMe(DEMO_USER_ID, savedId);
-        setTenant(currentTenant);
-        if (typeof window !== "undefined" && currentTenant?.restaurant?.id) {
-          localStorage.setItem("active_restaurant_id", currentTenant.restaurant.id);
-        }
-        const tableList = await api.getTables(DEMO_USER_ID, currentTenant.restaurant.id);
-        setTables(tableList);
-      } catch {
-        setTenant(null);
-        setTables([]);
+      const savedId =
+        targetRestaurantId ||
+        (typeof window !== "undefined" ? localStorage.getItem("active_restaurant_id") || undefined : undefined);
+      const currentTenant = await api.getRestaurantMe(DEMO_USER_ID, savedId);
+      setTenant(currentTenant);
+      if (typeof window !== "undefined" && currentTenant?.restaurant?.id) {
+        localStorage.setItem("active_restaurant_id", currentTenant.restaurant.id);
       }
+      const tableList = await api.getTables(DEMO_USER_ID, currentTenant.restaurant.id);
+      setTables(tableList);
     } catch (err: any) {
       setError(err?.message || "Failed to load restaurant data");
+      setTenant(null);
+      setTables([]);
     } finally {
       setLoading(false);
     }
@@ -111,15 +108,20 @@ export default function TablesManagementPage() {
 
   async function handleCreateTable(e: React.FormEvent) {
     e.preventDefault();
-    if (!newTableNumber.trim() || !tenant) return;
+    const cleanNumber = newTableNumber.trim();
+    if (!cleanNumber) return;
+    if (!tenant) {
+      alert("Restaurant profile is still loading. Please wait a moment or reload.");
+      return;
+    }
     setActionLoading(true);
     try {
-      const created = await api.createTable(newTableNumber.trim(), DEMO_USER_ID, tenant.restaurant.id);
+      const created = await api.createTable(cleanNumber, DEMO_USER_ID, tenant.restaurant.id);
       setTables((prev) => [...prev, created]);
       setNewTableNumber("");
       setIsAddingTable(false);
     } catch (err: any) {
-      alert(err?.message || "Failed to create table");
+      alert(err?.message || "Failed to create table. This table number may already exist.");
     } finally {
       setActionLoading(false);
     }

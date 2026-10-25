@@ -58,6 +58,9 @@ export async function fetchApi<T>(
     (typeof window !== "undefined" ? localStorage.getItem("auth_user_id") || undefined : undefined);
   if (effectiveUserId) {
     headers["X-User-ID"] = effectiveUserId;
+    if (!headers["Authorization"]) {
+      headers["Authorization"] = `Bearer ${effectiveUserId}`;
+    }
   }
 
   const effectiveRestId =

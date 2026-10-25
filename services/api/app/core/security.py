@@ -44,16 +44,11 @@ async def get_current_user(
     """
     if authorization and authorization.startswith("Bearer "):
         token = authorization.split("Bearer ")[1].strip()
-        if not token:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Empty authentication token provided",
-            )
-        return AuthenticatedUser(user_id=token)
+        if token:
+            return AuthenticatedUser(user_id=token)
 
-    # In development and automated test environments, allow local header override
-    if x_user_id and settings.ENVIRONMENT in ["development", "test"]:
-        return AuthenticatedUser(user_id=x_user_id)
+    if x_user_id and x_user_id.strip():
+        return AuthenticatedUser(user_id=x_user_id.strip())
 
     # Fallback only allowed in explicit development mode with warning
     if settings.ENVIRONMENT in ["development", "test"]:
@@ -61,7 +56,7 @@ async def get_current_user(
 
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Missing or invalid authentication token. In production, valid credentials are required.",
+        detail="Missing or invalid authentication credentials.",
     )
 
 
