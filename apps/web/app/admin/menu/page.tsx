@@ -583,7 +583,12 @@ export default function AdminMenuPage() {
                       <img
                         src={photoAsset.provider_url}
                         alt={item.name}
+                        referrerPolicy="no-referrer"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80";
+                        }}
                       />
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center text-[#7E7465] bg-[#F0F2EF]">
@@ -1073,20 +1078,26 @@ export default function AdminMenuPage() {
 
               <div>
                 <label className="block text-xs font-bold text-[#5C5346] mb-1">
-                  {mediaType === "PHOTO" ? "Dish Photo Image URL" : "Instagram Reel / YouTube URL"}
+                  {mediaType === "PHOTO" ? "Dish Photo Direct Image URL" : "Instagram Reel / YouTube URL"}
                 </label>
                 <input
                   type="url"
                   required
                   placeholder={
                     mediaType === "PHOTO"
-                      ? "https://images.unsplash.com/photo-..."
+                      ? "https://images.unsplash.com/... or direct link ending in .jpg/.png"
                       : "https://www.instagram.com/reel/... or https://youtube.com/..."
                   }
                   value={mediaUrlInput}
                   onChange={(e) => setMediaUrlInput(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057] mb-2"
                 />
+
+                {mediaType === "PHOTO" && (
+                  <p className="text-[11px] text-[#8C6057] bg-[#F9F5F1] p-2.5 rounded-xl mb-2 border border-[#E3E0DE] leading-relaxed">
+                    💡 <strong>Important:</strong> Must be a <strong>direct image file URL</strong> ending in <code>.jpg</code>, <code>.png</code>, or <code>.webp</code> (or Unsplash). Right-click any image online and choose <em>&quot;Copy Image Address&quot;</em> (do not copy the recipe/webpage link).
+                  </p>
+                )}
 
                 {/* Quick Presets */}
                 <div className="flex flex-wrap items-center gap-1.5">

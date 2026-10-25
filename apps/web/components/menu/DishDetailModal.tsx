@@ -157,7 +157,16 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
           ) : item.image_url ? (
             <div className="relative w-full h-64 rounded-2xl overflow-hidden bg-white border border-[#E3E0DE]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={item.image_url} alt={item.name} className="w-full h-full object-cover" />
+              <img
+                src={item.image_url}
+                alt={item.name}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80";
+                }}
+              />
             </div>
           ) : null}
         </div>

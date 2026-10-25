@@ -198,8 +198,13 @@ function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion 
           <img
             src={item.image_url}
             alt={item.name}
+            referrerPolicy="no-referrer"
             loading="lazy"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80";
+            }}
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-[#7E7465] bg-[#F0F2EF]">
@@ -736,8 +741,13 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
                     <img
                       src={imageUrl}
                       alt={category.name}
+                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
                       loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=300&auto=format&fit=crop&q=80";
+                      }}
                     />
                     {isActive && (
                       <div className="absolute inset-0 bg-[#8C6057]/10 pointer-events-none" />
