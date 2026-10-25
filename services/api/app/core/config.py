@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     # Security
     SECRET_KEY: str = "temporary-development-secret-key-32-chars-minimum"
     SUPER_ADMIN_KEY: str = "FOODIPY_SUPER_ADMIN_2026"
-    ALLOWED_ORIGINS: List[str] = [
+    ALLOWED_ORIGINS: Union[str, List[str]] = [
         "http://localhost:3000",
         "http://127.0.0.1:3000",
         "http://localhost:3001",
@@ -42,14 +42,21 @@ class Settings(BaseSettings):
         "http://localhost:8001",
     ]
 
-    @field_validator("ALLOWED_ORIGINS", mode="before")
+    @field_validator("ALLOWED_ORIGINS", mode="after")
     @classmethod
     def assemble_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:
-        if isinstance(v, str) and not v.startswith("["):
-            return [i.strip() for i in v.split(",") if i.strip()]
-        elif isinstance(v, (list, str)):
+        if isinstance(v, str):
+            clean_str = v.strip()
+            if clean_str.startswith("[") and clean_str.endswith("]"):
+                try:
+                    import json
+                    return json.loads(clean_str)
+                except Exception:
+                    pass
+            return [i.strip() for i in clean_str.split(",") if i.strip()]
+        elif isinstance(v, list):
             return v
-        raise ValueError(v)
+        return [str(v)]
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
