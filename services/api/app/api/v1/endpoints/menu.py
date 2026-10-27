@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from services.api.app.api.v1.endpoints.public import invalidate_menu_cache
 from services.api.app.core.security import TenantContext, get_tenant_context
 from services.api.app.core.video_parser import parse_social_video_url
 from services.api.app.db.session import get_db
@@ -70,6 +71,7 @@ async def create_category(
     db.add(category)
     await db.commit()
     await db.refresh(category)
+    invalidate_menu_cache(str(tenant.restaurant_id))
     return category
 
 
@@ -102,6 +104,7 @@ async def update_category(
 
     await db.commit()
     await db.refresh(category)
+    invalidate_menu_cache(str(tenant.restaurant_id))
     return category
 
 
@@ -126,6 +129,7 @@ async def delete_category(
 
     await db.delete(category)
     await db.commit()
+    invalidate_menu_cache(str(tenant.restaurant_id))
     return None
 
 
@@ -254,6 +258,7 @@ async def create_menu_item(
             )
 
     await db.commit()
+    invalidate_menu_cache(str(tenant.restaurant_id))
 
     # Reload with all relationships
     reloaded = await db.execute(
@@ -313,6 +318,7 @@ async def update_menu_item(
 
     await db.commit()
     await db.refresh(item)
+    invalidate_menu_cache(str(tenant.restaurant_id))
     return item
 
 
@@ -337,6 +343,7 @@ async def delete_menu_item(
 
     await db.delete(item)
     await db.commit()
+    invalidate_menu_cache(str(tenant.restaurant_id))
     return None
 
 

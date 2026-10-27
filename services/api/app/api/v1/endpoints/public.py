@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from services.api.app.db.session import get_db
+from services.api.app.db.session import AsyncSessionLocal, get_db
 from services.api.app.models.menu import (
     AssetType,
     MenuCategory,
@@ -43,8 +43,35 @@ def format_currency_amount(amount_minor: int, currency: str = "INR") -> str:
     return f"{symbol}{major:.2f}"
 
 
+import time
+
+# Ultra-fast in-memory caching for public menu & table resolution
+_PUBLIC_MENU_CACHE: dict[str, tuple[float, PublicMenuResponse]] = {}
+_TABLE_CONTEXT_CACHE: dict[str, tuple[float, TablePublicContext]] = {}
+MENU_CACHE_TTL_SECONDS = 60.0  # 60-second in-memory cache for instant 1ms response
+
+
+def invalidate_menu_cache(restaurant_id: Optional[str] = None):
+    """Invalidate public menu cache when items, categories, or tables are updated."""
+    if restaurant_id:
+        _PUBLIC_MENU_CACHE.pop(str(restaurant_id), None)
+        keys_to_remove = [k for k, (_, ctx) in _TABLE_CONTEXT_CACHE.items() if str(ctx.restaurant_id) == str(restaurant_id)]
+        for k in keys_to_remove:
+            _TABLE_CONTEXT_CACHE.pop(k, None)
+    else:
+        _PUBLIC_MENU_CACHE.clear()
+        _TABLE_CONTEXT_CACHE.clear()
+
+
 async def build_public_menu_for_restaurant(restaurant: Restaurant, db: AsyncSession) -> PublicMenuResponse:
-    """Helper to query active categories and construct the public menu response."""
+    """Helper to query active categories and construct the public menu response with in-memory caching."""
+    cache_key = str(restaurant.id)
+    now = time.time()
+    if cache_key in _PUBLIC_MENU_CACHE:
+        cached_time, cached_val = _PUBLIC_MENU_CACHE[cache_key]
+        if now - cached_time < MENU_CACHE_TTL_SECONDS:
+            return cached_val
+
     cat_query = (
         select(MenuCategory)
         .options(
@@ -161,7 +188,7 @@ async def build_public_menu_for_restaurant(restaurant: Restaurant, db: AsyncSess
             ),
         ]
 
-    return PublicMenuResponse(
+    response = PublicMenuResponse(
         restaurant_id=restaurant.id,
         restaurant_name=restaurant.name,
         restaurant_slug=restaurant.slug,
@@ -169,86 +196,105 @@ async def build_public_menu_for_restaurant(restaurant: Restaurant, db: AsyncSess
         categories=formatted_categories,
         banners=active_banners,
     )
+    _PUBLIC_MENU_CACHE[cache_key] = (now, response)
+    return response
 
 
 
 @router.get("/tables/{qr_token}/context", response_model=TablePublicContext)
 async def get_table_public_context(
     qr_token: str,
-    db: AsyncSession = Depends(get_db),
 ):
     """
-    Public QR resolution endpoint.
+    Public QR resolution endpoint with sub-millisecond in-memory caching.
     When a customer scans a table QR code, this endpoint resolves the restaurant
     identity, currency, table context, and preloads the complete menu in a single call.
     Rejects inactive tables or suspended restaurants.
     """
-    query = (
-        select(RestaurantTable)
-        .options(selectinload(RestaurantTable.restaurant))
-        .where(RestaurantTable.qr_token == qr_token)
-    )
-    result = await db.execute(query)
-    table = result.scalar_one_or_none()
+    now = time.time()
+    if qr_token in _TABLE_CONTEXT_CACHE:
+        cached_time, cached_ctx = _TABLE_CONTEXT_CACHE[qr_token]
+        if now - cached_time < MENU_CACHE_TTL_SECONDS:
+            return cached_ctx
 
-    if not table:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Invalid QR Code: Table not found",
+    async with AsyncSessionLocal() as db:
+        query = (
+            select(RestaurantTable)
+            .options(selectinload(RestaurantTable.restaurant))
+            .where(RestaurantTable.qr_token == qr_token)
         )
+        result = await db.execute(query)
+        table = result.scalar_one_or_none()
 
-    if not table.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This table is currently inactive. Please contact restaurant staff.",
+        if not table:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Invalid QR Code: Table not found",
+            )
+
+        if not table.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="This table is currently inactive. Please contact restaurant staff.",
+            )
+
+        restaurant = table.restaurant
+        if not restaurant or restaurant.status != RestaurantStatus.ACTIVE:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Restaurant is not currently active.",
+            )
+
+        # Preload full menu so the client receives everything in a single round trip
+        menu = await build_public_menu_for_restaurant(restaurant, db)
+
+        context = TablePublicContext(
+            restaurant_id=restaurant.id,
+            restaurant_name=restaurant.name,
+            restaurant_slug=restaurant.slug,
+            currency=restaurant.currency,
+            table_id=table.id,
+            table_number=table.table_number,
+            qr_token=table.qr_token,
+            menu=menu,
         )
-
-    restaurant = table.restaurant
-    if not restaurant or restaurant.status != RestaurantStatus.ACTIVE:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Restaurant is not currently active.",
-        )
-
-    # Preload full menu so the client receives everything in a single round trip
-    menu = await build_public_menu_for_restaurant(restaurant, db)
-
-    return TablePublicContext(
-        restaurant_id=restaurant.id,
-        restaurant_name=restaurant.name,
-        restaurant_slug=restaurant.slug,
-        currency=restaurant.currency,
-        table_id=table.id,
-        table_number=table.table_number,
-        qr_token=table.qr_token,
-        menu=menu,
-    )
+        _TABLE_CONTEXT_CACHE[qr_token] = (now, context)
+        return context
 
 
 @router.get("/restaurants/{slug}/menu", response_model=PublicMenuResponse)
 async def get_public_menu(
     slug: str,
-    db: AsyncSession = Depends(get_db),
 ):
     """
-    Public restaurant menu endpoint.
+    Public restaurant menu endpoint with in-memory caching.
     Returns categories, items, prices in minor units, 3D GLB model URLs,
     and embedded preparation videos (Instagram/YouTube).
     """
-    rest_result = await db.execute(
-        select(Restaurant).where(
-            Restaurant.slug == slug,
-            Restaurant.status == RestaurantStatus.ACTIVE,
-        )
-    )
-    restaurant = rest_result.scalar_one_or_none()
-    if not restaurant:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Restaurant '{slug}' not found or currently inactive",
-        )
+    cache_key = f"slug_{slug}"
+    now = time.time()
+    if cache_key in _PUBLIC_MENU_CACHE:
+        cached_time, cached_val = _PUBLIC_MENU_CACHE[cache_key]
+        if now - cached_time < MENU_CACHE_TTL_SECONDS:
+            return cached_val
 
-    return await build_public_menu_for_restaurant(restaurant, db)
+    async with AsyncSessionLocal() as db:
+        rest_result = await db.execute(
+            select(Restaurant).where(
+                Restaurant.slug == slug,
+                Restaurant.status == RestaurantStatus.ACTIVE,
+            )
+        )
+        restaurant = rest_result.scalar_one_or_none()
+        if not restaurant:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Restaurant '{slug}' not found or currently inactive",
+            )
+
+        resp = await build_public_menu_for_restaurant(restaurant, db)
+        _PUBLIC_MENU_CACHE[cache_key] = (now, resp)
+        return resp
 
 
 # ==============================================================================

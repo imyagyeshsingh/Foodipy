@@ -434,10 +434,41 @@ function OnDemandCategorySection({
 function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
   const { addItem, totalCount, formattedSubtotal } = useCart();
 
-  // Table Context & Menu State
-  const [tableContext, setTableContext] = useState<TablePublicContext | null>(initialContext || null);
-  const [menuData, setMenuData] = useState<PublicMenuResponse | null>(initialContext?.menu || null);
-  const [loading, setLoading] = useState(!initialContext);
+  // Table Context & Menu State with instant SWR local session cache
+  const [tableContext, setTableContext] = useState<TablePublicContext | null>(() => {
+    if (initialContext) return initialContext;
+    if (typeof window !== "undefined" && qrToken) {
+      try {
+        const cached = sessionStorage.getItem(`cached_menu_${qrToken}`);
+        if (cached) return JSON.parse(cached);
+      } catch {}
+    }
+    return null;
+  });
+
+  const [menuData, setMenuData] = useState<PublicMenuResponse | null>(() => {
+    if (initialContext?.menu) return initialContext.menu;
+    if (typeof window !== "undefined" && qrToken) {
+      try {
+        const cached = sessionStorage.getItem(`cached_menu_${qrToken}`);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed?.menu) return parsed.menu;
+        }
+      } catch {}
+    }
+    return null;
+  });
+
+  const [loading, setLoading] = useState(() => {
+    if (initialContext) return false;
+    if (typeof window !== "undefined" && qrToken) {
+      try {
+        if (sessionStorage.getItem(`cached_menu_${qrToken}`)) return false;
+      } catch {}
+    }
+    return true;
+  });
   const [error, setError] = useState<string | null>(null);
   const [feedbackMap, setFeedbackMap] = useState<Record<string, ItemAggregateFeedback>>({});
 
@@ -489,27 +520,35 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
   });
 
   useEffect(() => {
-    if (!initialContext && qrToken) {
+    if (qrToken) {
       async function loadTableAndMenu() {
         try {
-          setLoading(true);
-          setError(null);
+          if (!tableContext && !initialContext) {
+            setLoading(true);
+          }
           const context = await api.getTablePublicContext(qrToken);
           setTableContext(context);
           const menu = context.menu || (await api.getPublicMenu(context.restaurant_slug));
           setMenuData(menu);
+          if (typeof window !== "undefined") {
+            try {
+              sessionStorage.setItem(`cached_menu_${qrToken}`, JSON.stringify(context));
+            } catch {}
+          }
           if (menu.categories.length > 0) {
-            setActiveCategoryId(menu.categories[0].id);
+            setActiveCategoryId((cur) => cur || menu.categories[0].id);
           }
         } catch (err: any) {
-          setError(err?.message || "Invalid or inactive QR code");
+          if (!tableContext) {
+            setError(err?.message || "Invalid or inactive QR code");
+          }
         } finally {
           setLoading(false);
         }
       }
       loadTableAndMenu();
     }
-  }, [qrToken, initialContext]);
+  }, [qrToken]);
 
   // Flatten all dishes with category context for search & similarity matching
   const allDishes = useMemo(() => {

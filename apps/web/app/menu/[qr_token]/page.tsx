@@ -2,10 +2,21 @@ import { Suspense } from "react";
 import CustomerMenuView from "@/components/menu/CustomerMenuView";
 import { TablePublicContext } from "@/lib/api";
 
+function getBaseApiUrl(): string {
+  if (process.env.INTERNAL_API_URL) {
+    return process.env.INTERNAL_API_URL.replace(/\/+$/, "");
+  }
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    return process.env.NEXT_PUBLIC_API_URL.replace(/\/+$/, "");
+  }
+  return "http://127.0.0.1:8001";
+}
+
 async function getTableContextServer(qrToken: string): Promise<TablePublicContext | null> {
   try {
-    const res = await fetch(`http://127.0.0.1:8001/api/v1/public/tables/${qrToken}/context`, {
-      cache: "no-store",
+    const base = getBaseApiUrl();
+    const res = await fetch(`${base}/api/v1/public/tables/${qrToken}/context`, {
+      next: { revalidate: 60 },
     });
     if (!res.ok) return null;
     return await res.json();
