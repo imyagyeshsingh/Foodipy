@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
   X,
@@ -13,9 +13,10 @@ import {
   AlertCircle,
   Loader2,
   CheckCircle2,
+  Check,
 } from "lucide-react";
 import { useCart } from "@/lib/cart";
-import { api } from "@/lib/api";
+import { api, PublicMenuItem } from "@/lib/api";
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -23,6 +24,7 @@ interface CartDrawerProps {
   qrToken: string;
   tableNumber?: string;
   restaurantName?: string;
+  allMenuItems?: (PublicMenuItem & { categoryName?: string; category_name?: string })[];
 }
 
 export default function CartDrawer({
@@ -31,15 +33,222 @@ export default function CartDrawer({
   qrToken,
   tableNumber,
   restaurantName,
+  allMenuItems,
 }: CartDrawerProps) {
   const router = useRouter();
-  const { items, updateQuantity, removeItem, clearCart, totalCount, subtotalMinor, currency } =
+  const { items, updateQuantity, removeItem, clearCart, totalCount, subtotalMinor, currency, addItem } =
     useCart();
 
   const [customerName, setCustomerName] = useState("");
   const [specialNotes, setSpecialNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [addedToastId, setAddedToastId] = useState<string | null>(null);
+
+  // Handler for adding recommended dish to cart
+  const handleAddRecommendation = (dish: PublicMenuItem) => {
+    const defaultVariant = dish.variants && dish.variants.length > 0 ? dish.variants[0] : null;
+    addItem(dish, 1, defaultVariant, []);
+    setAddedToastId(dish.id);
+    setTimeout(() => {
+      setAddedToastId(null);
+    }, 1800);
+  };
+
+  // Context-aware food pairing recommendation engine
+  const { recommendations, recommendationHeader } = useMemo(() => {
+    if (!allMenuItems || allMenuItems.length === 0 || items.length === 0) {
+      return {
+        recommendations: [],
+        recommendationHeader: {
+          title: "People Also Like",
+          subtitle: "Popular pairings",
+          icon: "✨",
+        },
+      };
+    }
+
+    const cartItemIds = new Set(items.map((i) => i.dish.id));
+
+    // Analyze cart contents
+    let hasBurger = false;
+    let hasPizza = false;
+    let hasFastFood = false;
+    let hasBeverage = false;
+    let hasMains = false;
+
+    items.forEach((item) => {
+      const name = item.dish.name.toLowerCase();
+      const desc = (item.dish.description || "").toLowerCase();
+      const combined = `${name} ${desc}`;
+
+      if (combined.includes("burger") || combined.includes("slider") || combined.includes("patty")) {
+        hasBurger = true;
+      }
+      if (combined.includes("pizza") || combined.includes("slice") || combined.includes("calzone")) {
+        hasPizza = true;
+      }
+      if (
+        combined.includes("sandwich") ||
+        combined.includes("fries") ||
+        combined.includes("fry") ||
+        combined.includes("roll") ||
+        combined.includes("wrap") ||
+        combined.includes("momo") ||
+        combined.includes("nugget") ||
+        combined.includes("bite") ||
+        combined.includes("snack")
+      ) {
+        hasFastFood = true;
+      }
+      if (
+        combined.includes("coffee") ||
+        combined.includes("shake") ||
+        combined.includes("smoothie") ||
+        combined.includes("beverage") ||
+        combined.includes("drink") ||
+        combined.includes("cooler") ||
+        combined.includes("mojito") ||
+        combined.includes("tea") ||
+        combined.includes("soda") ||
+        combined.includes("frappe")
+      ) {
+        hasBeverage = true;
+      }
+      if (
+        combined.includes("curry") ||
+        combined.includes("biryani") ||
+        combined.includes("rice") ||
+        combined.includes("roti") ||
+        combined.includes("naan") ||
+        combined.includes("dal") ||
+        combined.includes("paneer") ||
+        combined.includes("thali")
+      ) {
+        hasMains = true;
+      }
+    });
+
+    const isOnlyBeverages = hasBeverage && !hasBurger && !hasPizza && !hasFastFood && !hasMains;
+
+    // Contextual Header
+    let header = {
+      title: "People Also Liked",
+      subtitle: "Popular pairings frequently ordered together",
+      icon: "✨",
+    };
+
+    if (hasBurger) {
+      header = {
+        title: "Pairs Best With Burgers",
+        subtitle: "Cold coffee & chilled beverages people also like",
+        icon: "🥤",
+      };
+    } else if (hasPizza) {
+      header = {
+        title: "Complete Your Pizza Meal",
+        subtitle: "Refreshing drinks & sides ordered together",
+        icon: "🍕",
+      };
+    } else if (hasFastFood) {
+      header = {
+        title: "Pairs Great With Quick Bites",
+        subtitle: "Cool off with coffee, shakes & beverages",
+        icon: "🥤",
+      };
+    } else if (isOnlyBeverages) {
+      header = {
+        title: "Snacks For Your Drink",
+        subtitle: "Crispy burgers & hot bites people also enjoy",
+        icon: "🍔",
+      };
+    } else if (hasMains) {
+      header = {
+        title: "Pair With Cool Drinks",
+        subtitle: "Coolers, shakes & sweet endings to complete the feast",
+        icon: "🍹",
+      };
+    }
+
+    // Score and rank allMenuItems
+    const scoredDishes = allMenuItems
+      .filter((dish) => !cartItemIds.has(dish.id) && dish.is_available !== false)
+      .map((dish) => {
+        let score = 10;
+        const name = dish.name.toLowerCase();
+        const desc = (dish.description || "").toLowerCase();
+        const cat = (dish.categoryName || dish.category_name || "").toLowerCase();
+        const combined = `${name} ${desc} ${cat}`;
+
+        const isColdCoffee =
+          combined.includes("cold coffee") ||
+          combined.includes("iced coffee") ||
+          combined.includes("frappe") ||
+          combined.includes("frappuccino");
+        const isShake = combined.includes("shake") || combined.includes("smoothie");
+        const isDrink =
+          isColdCoffee ||
+          isShake ||
+          combined.includes("beverage") ||
+          combined.includes("drink") ||
+          combined.includes("coffee") ||
+          combined.includes("mojito") ||
+          combined.includes("cooler") ||
+          combined.includes("tea") ||
+          combined.includes("soda") ||
+          combined.includes("lemonade");
+        const isBurgerOrBite =
+          combined.includes("burger") ||
+          combined.includes("sandwich") ||
+          combined.includes("wrap") ||
+          combined.includes("fries") ||
+          combined.includes("nuggets") ||
+          combined.includes("snack");
+        const isDessert =
+          combined.includes("dessert") ||
+          combined.includes("sweet") ||
+          combined.includes("ice cream") ||
+          combined.includes("brownie") ||
+          combined.includes("cake") ||
+          combined.includes("pastry");
+
+        if (hasBurger) {
+          // If customer orders burger: Cold coffee & beverages score highest!
+          if (isColdCoffee) score += 95;
+          else if (isShake) score += 85;
+          else if (isDrink) score += 75;
+          else if (combined.includes("fries")) score += 40;
+          else if (isDessert) score += 30;
+        } else if (hasPizza || hasFastFood) {
+          if (isColdCoffee) score += 80;
+          else if (isShake || isDrink) score += 70;
+          else if (combined.includes("fries") || combined.includes("garlic")) score += 40;
+          else if (isDessert) score += 35;
+        } else if (isOnlyBeverages) {
+          if (isBurgerOrBite) score += 90;
+          else if (isDessert) score += 50;
+        } else if (hasMains) {
+          if (isDrink) score += 70;
+          else if (isDessert) score += 60;
+        } else {
+          // Default popular pairings
+          if (isDrink) score += 40;
+          if (isBurgerOrBite) score += 30;
+        }
+
+        // Slight bonus if dish has an image
+        if (dish.image_url) score += 5;
+
+        return { dish, score };
+      });
+
+    scoredDishes.sort((a, b) => b.score - a.score);
+
+    return {
+      recommendations: scoredDishes.slice(0, 5).map((s) => s.dish),
+      recommendationHeader: header,
+    };
+  }, [allMenuItems, items]);
 
   if (!isOpen) return null;
 
@@ -200,6 +409,117 @@ export default function CartDrawer({
                 </div>
               );
             })
+          )}
+
+          {/* Smart Pairing Recommendation System */}
+          {items.length > 0 && recommendations.length > 0 && (
+            <div className="pt-3 pb-1 border-t border-[#E3E0DE]/70">
+              <div className="flex items-center justify-between mb-2">
+                <div>
+                  <h4 className="text-xs font-bold text-[#5C5346] flex items-center gap-1.5">
+                    <span>{recommendationHeader.icon}</span>
+                    <span>{recommendationHeader.title}</span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#D9EAD6] text-[#433C32] text-[10px] font-semibold flex items-center gap-0.5">
+                      <Sparkles className="w-2.5 h-2.5 text-[#5C5346]" />
+                      Smart Match
+                    </span>
+                  </h4>
+                  <p className="text-[10px] text-[#7E7465] font-medium mt-0.5">
+                    {recommendationHeader.subtitle}
+                  </p>
+                </div>
+              </div>
+
+              {/* Horizontal Scrollable Pairings List */}
+              <div className="flex gap-2.5 overflow-x-auto pb-2 pt-0.5 -mx-1 px-1 scrollbar-thin">
+                {recommendations.map((rec) => {
+                  const isAdded = addedToastId === rec.id;
+                  const formattedPrice = `${currencySymbol}${(rec.price_minor / 100).toFixed(2)}`;
+                  const isVeg = rec.dietary_flags?.some(
+                    (f) => f.toUpperCase().includes("VEG") && !f.toUpperCase().includes("NON")
+                  );
+
+                  return (
+                    <div
+                      key={rec.id}
+                      className="w-40 shrink-0 p-2.5 rounded-2xl bg-white border border-[#E3E0DE] hover:border-[#8C6057]/40 flex flex-col justify-between transition-all cute-shadow-xs group"
+                    >
+                      <div>
+                        {/* Thumbnail */}
+                        <div className="relative w-full h-24 rounded-xl overflow-hidden bg-[#F0F2EF] mb-2 border border-[#E3E0DE]">
+                          {rec.image_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={rec.image_url}
+                              alt={rec.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              loading="lazy"
+                              onError={(e) => {
+                                e.currentTarget.onerror = null;
+                                e.currentTarget.src =
+                                  "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80";
+                              }}
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-xl bg-[#F0F2EF]">
+                              🍽️
+                            </div>
+                          )}
+                          {/* Dietary indicator dot */}
+                          <span
+                            className={`absolute top-1.5 left-1.5 w-2.5 h-2.5 rounded-full border border-white shadow-xs ${
+                              isVeg ? "bg-emerald-500" : "bg-rose-500"
+                            }`}
+                            title={isVeg ? "Veg" : "Non-Veg"}
+                          />
+                        </div>
+
+                        {/* Title & Category */}
+                        <h5
+                          className="text-[11px] font-bold text-[#5C5346] line-clamp-1 group-hover:text-[#8C6057] transition-colors"
+                          title={rec.name}
+                        >
+                          {rec.name}
+                        </h5>
+                        <p className="text-[10px] text-[#7E7465] truncate mt-0.5">
+                          {rec.categoryName || rec.category_name || "Popular Choice"}
+                        </p>
+                      </div>
+
+                      {/* Price & 1-tap Add Button */}
+                      <div className="flex items-center justify-between mt-2 pt-2 border-t border-[#E3E0DE]/60">
+                        <span className="text-[11px] font-bold text-[#5C5346]">
+                          {formattedPrice}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => handleAddRecommendation(rec)}
+                          disabled={isAdded}
+                          className={`px-2.5 py-1 rounded-xl text-[10px] font-bold flex items-center gap-1 transition-all active:scale-95 cursor-pointer shadow-xs ${
+                            isAdded
+                              ? "bg-[#D9EAD6] text-[#2F5233] border border-[#2F5233]/20"
+                              : "bg-[#8C6057] hover:bg-[#785149] text-white"
+                          }`}
+                        >
+                          {isAdded ? (
+                            <>
+                              <Check className="w-3 h-3 stroke-[2.5]" />
+                              <span>Added</span>
+                            </>
+                          ) : (
+                            <>
+                              <Plus className="w-3 h-3 stroke-[2.5]" />
+                              <span>Add</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           )}
 
           {items.length > 0 && (

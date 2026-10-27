@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import {
   ChefHat,
@@ -43,6 +43,24 @@ const SIMULATION_STEPS = [
 export default function LandingPage() {
   // --- System Demo Walkthrough Modal State ---
   const [isSystemDemoOpen, setIsSystemDemoOpen] = useState(false);
+
+  // --- Zomato Parallax Scroll State ---
+  const [scrollY, setScrollY] = useState(0);
+
+  useEffect(() => {
+    let ticking = false;
+    const handleScroll = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          setScrollY(window.scrollY);
+          ticking = false;
+        });
+        ticking = true;
+      }
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   // --- Interactive Phone Mockup State ---
   const [activePhoneTab, setActivePhoneTab] = useState<"PHOTO" | "VIDEO" | "ORDER">("PHOTO");
@@ -197,8 +215,31 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* --- HERO SECTION --- */}
-      <section className="relative pt-16 pb-20 md:pt-20 md:pb-28 px-5 sm:px-8 max-w-7xl mx-auto">
+      {/* --- HERO SECTION WITH ZOMATO PARALLAX DEPTH --- */}
+      <section className="relative pt-16 pb-20 md:pt-20 md:pb-28 px-5 sm:px-8 max-w-7xl mx-auto overflow-visible">
+        
+        {/* Parallax Layer 1: Ambient Culinary Glow Layers */}
+        <div
+          className="absolute -top-10 left-1/4 w-96 h-96 bg-gradient-to-br from-[#8C6057]/10 via-[#D9EAD6]/20 to-transparent rounded-full blur-3xl pointer-events-none transition-transform duration-75 ease-out"
+          style={{ transform: `translateY(${scrollY * 0.25}px)` }}
+        />
+        <div
+          className="absolute top-20 right-10 w-80 h-80 bg-gradient-to-bl from-amber-400/10 via-orange-300/10 to-transparent rounded-full blur-3xl pointer-events-none transition-transform duration-75 ease-out"
+          style={{ transform: `translateY(${scrollY * 0.35}px)` }}
+        />
+
+        {/* Parallax Layer 2: Floating Culinary Element */}
+        <div
+          className="hidden xl:flex absolute top-12 -left-6 z-10 items-center gap-2.5 px-3.5 py-1.5 rounded-2xl bg-white/90 backdrop-blur-md border border-[#E3E0DE] shadow-md text-xs font-bold text-[#5C5346] pointer-events-none transition-transform duration-75 ease-out"
+          style={{ transform: `translateY(${scrollY * -0.18}px)` }}
+        >
+          <span className="text-base">🍕</span>
+          <div>
+            <span className="block text-[11px] font-extrabold text-[#8C6057]">Woodfired Neapolitan</span>
+            <span className="text-[9px] text-[#7E7465]">Crafted at 450°C</span>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
           
           {/* Left Hero Content */}
@@ -260,9 +301,51 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Right Hero: Interactive Smartphone Simulator */}
-          <div id="interactive-demo" className="lg:col-span-5 flex justify-center">
-            <div className="relative w-full max-w-[340px] sm:max-w-[360px] rounded-[40px] p-3 bg-white border-2 border-[#E3E0DE] shadow-xl">
+          {/* Right Hero: Interactive Smartphone Simulator with Zomato Parallax Depth */}
+          <div
+            id="interactive-demo"
+            className="lg:col-span-5 flex justify-center relative transition-transform duration-75 ease-out"
+            style={{
+              transform: `translateY(${scrollY * 0.12}px)`,
+            }}
+          >
+            {/* Ambient Dynamic Backlight Glow that shifts depth */}
+            <div
+              className={`absolute -inset-4 sm:-inset-6 rounded-[48px] blur-3xl transition-all duration-700 pointer-events-none opacity-40 ${
+                selectedDemoDish === "truffle_pizza"
+                  ? "bg-amber-400"
+                  : selectedDemoDish === "mango_shake"
+                  ? "bg-orange-400"
+                  : "bg-rose-400"
+              }`}
+              style={{
+                transform: `scale(${1 + Math.min(scrollY * 0.0004, 0.15)})`,
+              }}
+            />
+
+            {/* Parallax Floating Order Pill (Top-Right) */}
+            <div
+              className="hidden sm:flex absolute -top-4 -right-4 z-40 items-center gap-2 px-3 py-1.5 rounded-2xl bg-white/95 backdrop-blur-md border border-[#E3E0DE] shadow-xl text-xs font-bold text-[#5C5346] transition-transform duration-75 ease-out pointer-events-none"
+              style={{ transform: `translateY(${scrollY * -0.22}px)` }}
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[11px]">Table 04: Order Placed!</span>
+              <span className="text-[9px] text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded-md font-extrabold">0s lag</span>
+            </div>
+
+            {/* Parallax Floating Dish Pill (Bottom-Left) */}
+            <div
+              className="hidden sm:flex absolute -bottom-4 -left-6 z-40 items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-white/95 backdrop-blur-md border border-[#E3E0DE] shadow-xl text-xs font-bold text-[#5C5346] transition-transform duration-75 ease-out pointer-events-none"
+              style={{ transform: `translateY(${scrollY * 0.18}px)` }}
+            >
+              <span className="text-base">🥭</span>
+              <div>
+                <span className="block text-[11px] font-extrabold text-[#5C5346]">Alphonso Mango</span>
+                <span className="text-[9px] text-[#8C6057] font-semibold">Rated 4.8 ★</span>
+              </div>
+            </div>
+
+            <div className="relative w-full max-w-[340px] sm:max-w-[360px] rounded-[40px] p-3 bg-white border-2 border-[#E3E0DE] shadow-xl transition-all duration-300 hover:shadow-2xl">
               
               {/* Phone Speaker & Camera Notch */}
               <div className="absolute top-5 left-1/2 -translate-x-1/2 w-24 h-3.5 bg-[#E3E0DE] rounded-full flex items-center justify-center gap-2 z-30 border border-[#D4D0CD]">

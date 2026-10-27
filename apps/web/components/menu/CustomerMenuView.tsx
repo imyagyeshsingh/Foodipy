@@ -945,6 +945,7 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
         qrToken={qrToken}
         tableNumber={tableContext?.table_number}
         restaurantName={tableContext?.restaurant_name}
+        allMenuItems={allDishes}
       />
 
       {/* Floating Movable Circular Kitchen Tracker Popup */}
