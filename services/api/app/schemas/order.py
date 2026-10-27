@@ -1,9 +1,19 @@
+import html
 import uuid
 from datetime import datetime
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 
 from services.api.app.models.order import OrderSource, OrderStatus, PaymentStatus
+
+
+def sanitize_text(v: Optional[str]) -> Optional[str]:
+    if v is None:
+        return None
+    # Strip null bytes and control chars
+    clean = "".join(ch for ch in v if ch in ("\n", "\t") or (ord(ch) >= 32 and ord(ch) != 127))
+    clean = html.escape(clean.strip())
+    return clean if clean else None
 
 
 class OrderItemCreate(BaseModel):
@@ -12,6 +22,11 @@ class OrderItemCreate(BaseModel):
     variant_id: Optional[uuid.UUID] = None
     addon_ids: Optional[List[uuid.UUID]] = Field(default_factory=list)
     special_instructions: Optional[str] = Field(default=None, max_length=255)
+
+    @field_validator("special_instructions", mode="after")
+    @classmethod
+    def clean_instructions(cls, v: Optional[str]) -> Optional[str]:
+        return sanitize_text(v)
 
 
 class OrderSubmitPublic(BaseModel):
@@ -22,6 +37,11 @@ class OrderSubmitPublic(BaseModel):
     customer_phone: Optional[str] = Field(default=None, max_length=20)
     idempotency_key: Optional[str] = Field(default=None, max_length=128)
 
+    @field_validator("special_instructions", "customer_name", "customer_phone", mode="after")
+    @classmethod
+    def clean_fields(cls, v: Optional[str]) -> Optional[str]:
+        return sanitize_text(v)
+
 
 class OrderSubmitStaff(BaseModel):
     table_id: Optional[uuid.UUID] = None
@@ -30,6 +50,11 @@ class OrderSubmitStaff(BaseModel):
     special_instructions: Optional[str] = Field(default=None, max_length=500)
     customer_name: Optional[str] = Field(default=None, max_length=100)
     idempotency_key: Optional[str] = Field(default=None, max_length=128)
+
+    @field_validator("special_instructions", "customer_name", mode="after")
+    @classmethod
+    def clean_fields(cls, v: Optional[str]) -> Optional[str]:
+        return sanitize_text(v)
 
 
 class OrderStatusUpdate(BaseModel):

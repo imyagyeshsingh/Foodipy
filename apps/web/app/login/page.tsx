@@ -29,6 +29,9 @@ export default function CafeLoginPage() {
   const saveSessionAndRedirect = (res: any) => {
     if (typeof window !== "undefined") {
       localStorage.setItem("auth_user_id", res.user_id);
+      if (res.token) {
+        localStorage.setItem("auth_token", res.token);
+      }
       localStorage.setItem("active_restaurant_id", res.restaurant.id);
       localStorage.setItem("active_restaurant_name", res.restaurant.name);
       localStorage.setItem("active_restaurant_slug", res.restaurant.slug);

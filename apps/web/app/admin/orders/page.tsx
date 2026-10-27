@@ -165,8 +165,13 @@ export default function AdminOrdersPage() {
   }, [selectedStatus]);
 
   // Live WebSocket Connection to Restaurant Kitchen Channel (Authenticated Staff Channel)
+  const activeToken =
+    typeof window !== "undefined"
+      ? localStorage.getItem("auth_token") || profile?.user_id || DEMO_USER_ID
+      : DEMO_USER_ID;
+
   const wsUrl = profile?.restaurant?.id
-    ? `${getWsBaseUrl()}/ws/restaurant/${profile.restaurant.id}?token=${encodeURIComponent(profile.user_id || DEMO_USER_ID)}`
+    ? `${getWsBaseUrl()}/ws/restaurant/${profile.restaurant.id}?token=${encodeURIComponent(activeToken)}`
     : null;
 
   const { status: wsStatus } = useWebSocket(wsUrl, {

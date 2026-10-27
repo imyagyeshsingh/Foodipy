@@ -13,6 +13,7 @@ from services.api.app.api.v1.endpoints import health
 from services.api.app.api.v1.router import api_router
 from services.api.app.core.config import settings
 from services.api.app.core.logging import logger, setup_logging
+from services.api.app.core.security import verify_access_token
 from services.api.app.db.session import AsyncSessionLocal
 from services.api.app.websocket.manager import ws_manager
 
@@ -78,13 +79,29 @@ async def websocket_restaurant_endpoint(
 ):
     """
     Authenticated WebSocket endpoint for restaurant staff and kitchen screens.
-    Enforces active tenant membership before allowing connection to sensitive live order stream.
+    Enforces active tenant membership and verifies cryptographic tokens before allowing
+    connection to sensitive live order stream.
     """
-    auth_user = token or user_id
+    auth_user = None
 
-    # In production, require authentication token
-    if not auth_user and settings.ENVIRONMENT == "production":
-        await websocket.close(code=1008, reason="Authentication token required")
+    if token:
+        payload = verify_access_token(token)
+        if payload and payload.get("sub"):
+            token_rid = payload.get("rid")
+            if token_rid and str(token_rid) != str(restaurant_id):
+                await websocket.close(code=1008, reason="Token not valid for this restaurant")
+                return
+            auth_user = payload["sub"]
+        elif settings.ENVIRONMENT in ["development", "test"]:
+            # Local dev fallback
+            auth_user = token
+        else:
+            await websocket.close(code=1008, reason="Invalid or expired authentication token")
+            return
+    elif user_id and settings.ENVIRONMENT in ["development", "test"]:
+        auth_user = user_id
+    elif settings.ENVIRONMENT == "production":
+        await websocket.close(code=1008, reason="Cryptographically signed authentication token required")
         return
 
     # Verify user belongs to this restaurant

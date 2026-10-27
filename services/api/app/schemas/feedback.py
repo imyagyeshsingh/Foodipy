@@ -1,7 +1,8 @@
+import html
 import uuid
 from datetime import datetime
 from typing import Dict, List, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from services.api.app.models.feedback import ReactionType
 
@@ -9,6 +10,15 @@ from services.api.app.models.feedback import ReactionType
 class ReviewCreateOrUpdateRequest(BaseModel):
     rating: int = Field(ge=1, le=5, description="Star rating from 1 to 5")
     review_text: Optional[str] = Field(None, max_length=1000, description="Optional customer review text")
+
+    @field_validator("review_text", mode="after")
+    @classmethod
+    def clean_review_text(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        clean = "".join(ch for ch in v if ch in ("\n", "\t") or (ord(ch) >= 32 and ord(ch) != 127))
+        clean = html.escape(clean.strip())
+        return clean if clean else None
 
 
 class ReactionCreateOrUpdateRequest(BaseModel):

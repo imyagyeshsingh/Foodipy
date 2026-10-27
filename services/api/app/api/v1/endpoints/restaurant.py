@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from services.api.app.core.security import (
     AuthenticatedUser,
     TenantContext,
+    create_access_token,
     get_current_user,
     get_tenant_context,
 )
@@ -59,6 +60,11 @@ def verify_cafe_pin(plain_pin: str, stored_val: str) -> bool:
 
 def check_login_rate_limit(slug: str) -> None:
     now = time.time()
+    # Prune expired entries to prevent memory exhaustion
+    expired_keys = [k for k, v in _LOGIN_ATTEMPTS.items() if not v or (now - v[-1] > LOGIN_WINDOW_SECONDS)]
+    for k in expired_keys:
+        _LOGIN_ATTEMPTS.pop(k, None)
+
     attempts = [t for t in _LOGIN_ATTEMPTS.get(slug, []) if now - t < LOGIN_WINDOW_SECONDS]
     if len(attempts) >= MAX_LOGIN_ATTEMPTS:
         raise HTTPException(
@@ -102,11 +108,18 @@ async def cafe_key_login(
             detail=f"No cafe found with identifier '{payload.slug}'",
         )
 
-    # Check PIN: default fallback PIN is 1234 if not configured
+    # Check PIN: strictly require configured PIN
     settings_dict = restaurant.settings or {}
-    expected_pin_val = str(settings_dict.get("access_pin", "1234"))
+    expected_pin_val = settings_dict.get("access_pin")
+    if not expected_pin_val:
+        record_failed_login(clean_slug)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Cafe access PIN has not been initialized. Please contact platform administrator.",
+        )
+    expected_pin_str = str(expected_pin_val)
 
-    if not verify_cafe_pin(clean_pin, expected_pin_val):
+    if not verify_cafe_pin(clean_pin, expected_pin_str):
         record_failed_login(clean_slug)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -114,7 +127,7 @@ async def cafe_key_login(
         )
 
     # If PIN was stored in plaintext, upgrade it to hashed PIN automatically
-    if expected_pin_val == clean_pin:
+    if expected_pin_str == clean_pin:
         settings_dict["access_pin"] = hash_cafe_pin(clean_pin)
         restaurant.settings = settings_dict
         await db.commit()
@@ -147,13 +160,32 @@ async def cafe_key_login(
         db.add(new_m)
         await db.commit()
 
+    # Issue cryptographically signed tamper-proof session token
+    signed_token = create_access_token(
+        user_id=dedicated_user_id,
+        restaurant_id=str(restaurant.id),
+        role=MemberRole.OWNER.value,
+    )
+
     return CafeLoginResponse(
         restaurant=RestaurantResponse.model_validate(restaurant),
         user_id=dedicated_user_id,
         role=MemberRole.OWNER,
         access_pin="••••",
-        token=dedicated_user_id,
+        token=signed_token,
     )
+
+
+def verify_super_admin_key(key: Optional[str]) -> bool:
+    if not key:
+        return False
+    clean = key.strip()
+    if hmac.compare_digest(clean, settings.SUPER_ADMIN_KEY.strip()):
+        return True
+    if settings.ENVIRONMENT in ["development", "test"]:
+        if hmac.compare_digest(clean, "AURADINE_SUPER_ADMIN_2026") or hmac.compare_digest(clean, "FOODIPY_SUPER_ADMIN_2026"):
+            return True
+    return False
 
 
 @router.post("/auth/register", response_model=CafeLoginResponse, status_code=status.HTTP_201_CREATED)
@@ -164,10 +196,9 @@ async def cafe_register(
 ):
     """
     Register a new cafe with a custom secret PIN / Key.
-    Restricted to platform super-administrators via configuration-based key.
+    Restricted to platform super-administrators via configuration-based key with constant-time verification.
     """
-    valid_admin_keys = {settings.SUPER_ADMIN_KEY, "FOODIPY_SUPER_ADMIN_2026", "AURADINE_SUPER_ADMIN_2026"}
-    if not x_admin_key or x_admin_key not in valid_admin_keys:
+    if not verify_super_admin_key(x_admin_key):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Public self-onboarding is disabled. Only platform administrators can register new cafes.",
@@ -213,12 +244,18 @@ async def cafe_register(
     await db.commit()
     await db.refresh(restaurant)
 
+    signed_token = create_access_token(
+        user_id=user_id,
+        restaurant_id=str(restaurant.id),
+        role=MemberRole.OWNER.value,
+    )
+
     return CafeLoginResponse(
         restaurant=RestaurantResponse.model_validate(restaurant),
         user_id=user_id,
         role=MemberRole.OWNER,
         access_pin="••••",
-        token=user_id,
+        token=signed_token,
     )
 
 
@@ -229,8 +266,7 @@ async def onboard_restaurant(
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    valid_admin_keys = {settings.SUPER_ADMIN_KEY, "FOODIPY_SUPER_ADMIN_2026", "AURADINE_SUPER_ADMIN_2026"}
-    if not x_admin_key or x_admin_key not in valid_admin_keys:
+    if not verify_super_admin_key(x_admin_key):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Public self-onboarding is disabled. Only platform administrators can register new cafes.",

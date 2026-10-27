@@ -1,6 +1,7 @@
+import time
 import uuid
 from typing import Any, Dict, List
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.api.app.core.security import get_tenant_context, TenantContext
@@ -25,6 +26,27 @@ from services.api.app.services.feedback_service import (
 
 router = APIRouter(tags=["Item Feedback, Ratings & Reactions"])
 
+# Rate limiting tracker for public diner feedback submissions: order_token -> list of timestamps
+_FEEDBACK_RATE_LIMITS: dict[str, list[float]] = {}
+MAX_FEEDBACK_PER_WINDOW = 12
+FEEDBACK_WINDOW_SECONDS = 30.0
+
+
+def check_feedback_rate_limit(order_token: str) -> None:
+    now = time.time()
+    expired = [k for k, v in _FEEDBACK_RATE_LIMITS.items() if not v or (now - v[-1] > FEEDBACK_WINDOW_SECONDS)]
+    for k in expired:
+        _FEEDBACK_RATE_LIMITS.pop(k, None)
+
+    attempts = [t for t in _FEEDBACK_RATE_LIMITS.get(order_token, []) if now - t < FEEDBACK_WINDOW_SECONDS]
+    if len(attempts) >= MAX_FEEDBACK_PER_WINDOW:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many feedback submissions. Please wait a moment.",
+        )
+    attempts.append(now)
+    _FEEDBACK_RATE_LIMITS[order_token] = attempts
+
 
 # --- Public Diner Feedback Endpoints ---
 
@@ -43,6 +65,7 @@ async def submit_or_update_order_item_review(
     Enforces eligibility: Order must have reached SERVED or COMPLETED.
     Broadcasts ITEM_FEEDBACK_UPDATED via WebSocket in real-time.
     """
+    check_feedback_rate_limit(public_order_token)
     return await service_submit_or_update_review(
         db=db,
         public_order_token=public_order_token,
@@ -67,6 +90,7 @@ async def submit_or_update_order_item_reaction(
     Enforces uniqueness per order item: updates choice without vote inflation.
     Broadcasts ITEM_FEEDBACK_UPDATED via WebSocket in real-time.
     """
+    check_feedback_rate_limit(public_order_token)
     return await service_submit_or_update_reaction(
         db=db,
         public_order_token=public_order_token,

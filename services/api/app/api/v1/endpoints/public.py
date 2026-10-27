@@ -369,6 +369,11 @@ ORDER_WINDOW_SECONDS = 60.0
 
 def check_order_rate_limit(qr_token: str) -> None:
     now = time.time()
+    # Prune expired keys to prevent memory exhaustion
+    expired_keys = [k for k, v in _ORDER_RATE_LIMITS.items() if not v or (now - v[-1] > ORDER_WINDOW_SECONDS)]
+    for k in expired_keys:
+        _ORDER_RATE_LIMITS.pop(k, None)
+
     attempts = [t for t in _ORDER_RATE_LIMITS.get(qr_token, []) if now - t < ORDER_WINDOW_SECONDS]
     if len(attempts) >= MAX_ORDERS_PER_WINDOW:
         raise HTTPException(

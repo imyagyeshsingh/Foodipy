@@ -53,14 +53,19 @@ export async function fetchApi<T>(
     ...(options.headers as Record<string, string>),
   };
 
+  const effectiveToken =
+    typeof window !== "undefined" ? localStorage.getItem("auth_token") || undefined : undefined;
   const effectiveUserId =
     options.userId ||
     (typeof window !== "undefined" ? localStorage.getItem("auth_user_id") || undefined : undefined);
+
+  if (effectiveToken && !headers["Authorization"]) {
+    headers["Authorization"] = `Bearer ${effectiveToken}`;
+  } else if (effectiveUserId && !headers["Authorization"]) {
+    headers["Authorization"] = `Bearer ${effectiveUserId}`;
+  }
   if (effectiveUserId) {
     headers["X-User-ID"] = effectiveUserId;
-    if (!headers["Authorization"]) {
-      headers["Authorization"] = `Bearer ${effectiveUserId}`;
-    }
   }
 
   const effectiveRestId =

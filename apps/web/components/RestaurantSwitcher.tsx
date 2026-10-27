@@ -26,6 +26,7 @@ export function RestaurantSwitcher({
 
   const handleLogout = () => {
     if (typeof window !== "undefined") {
+      localStorage.removeItem("auth_token");
       localStorage.removeItem("auth_user_id");
       localStorage.removeItem("active_restaurant_id");
       localStorage.removeItem("active_restaurant_name");
