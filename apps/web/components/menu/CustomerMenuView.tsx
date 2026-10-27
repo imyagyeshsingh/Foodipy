@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import Link from "next/link";
 import {
   ChefHat,
@@ -32,8 +32,12 @@ import {
 const DishDetailModal = dynamic(() => import("@/components/menu/DishDetailModal"), {
   ssr: false,
 });
-import CartDrawer from "@/components/cart/CartDrawer";
-import FloatingKitchenPopup from "@/components/customer/FloatingKitchenPopup";
+const CartDrawer = dynamic(() => import("@/components/cart/CartDrawer"), {
+  ssr: false,
+});
+const FloatingKitchenPopup = dynamic(() => import("@/components/customer/FloatingKitchenPopup"), {
+  ssr: false,
+});
 import AutoPromoBanner from "@/components/menu/AutoPromoBanner";
 import { CartProvider, useCart } from "@/lib/cart";
 import { useWebSocket } from "@/lib/useWebSocket";
@@ -177,6 +181,35 @@ interface DishCardProps {
   isSimilarSuggestion?: boolean;
 }
 
+function LazyDishImage({ src, alt }: { src: string; alt: string }) {
+  const [loaded, setLoaded] = useState(false);
+
+  return (
+    <div className="relative w-full h-full bg-[#EAE8E5] overflow-hidden">
+      {!loaded && (
+        <div className="absolute inset-0 bg-gradient-to-r from-[#EAE8E5] via-[#F4F2EF] to-[#EAE8E5] animate-pulse" />
+      )}
+      <img
+        src={src}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setLoaded(true)}
+        onError={(e) => {
+          e.currentTarget.onerror = null;
+          e.currentTarget.src =
+            "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80";
+          setLoaded(true);
+        }}
+        className={`w-full h-full object-cover transition-all duration-500 group-hover:scale-105 ${
+          loaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
+        }`}
+      />
+    </div>
+  );
+}
+
 function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion }: DishCardProps) {
   const isAvailable = item.is_available !== false;
 
@@ -194,18 +227,7 @@ function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion 
       {/* Left: Thumbnail with interactive media badges */}
       <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden bg-[#F0F2EF] border border-[#E3E0DE] shrink-0">
         {item.image_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={item.image_url}
-            alt={item.name}
-            referrerPolicy="no-referrer"
-            loading="lazy"
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-            onError={(e) => {
-              e.currentTarget.onerror = null;
-              e.currentTarget.src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80";
-            }}
-          />
+          <LazyDishImage src={item.image_url} alt={item.name} />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-[#7E7465] bg-[#F0F2EF]">
             <Utensils className="w-6 h-6 text-[#9E9486]" />
@@ -307,6 +329,105 @@ function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion 
         </div>
       </div>
     </div>
+  );
+}
+
+function OnDemandCategorySection({
+  category,
+  categoryIndex,
+  isSearching,
+  isActiveCategory,
+  feedbackMap,
+  onSelectDish,
+}: {
+  category: PublicCategoryWithItems;
+  categoryIndex: number;
+  isSearching: boolean;
+  isActiveCategory: boolean;
+  feedbackMap: Record<string, ItemAggregateFeedback>;
+  onSelectDish: (item: PublicMenuItem) => void;
+}) {
+  // Amazon/Flipkart pattern: render first 2 categories immediately; others lazy-render on approach
+  const isAboveFold = categoryIndex < 2 || isSearching;
+  const [isVisible, setIsVisible] = useState(isAboveFold);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // If user clicks category in navigation, mount immediately
+  useEffect(() => {
+    if (isActiveCategory) {
+      setIsVisible(true);
+    }
+  }, [isActiveCategory]);
+
+  useEffect(() => {
+    if (isAboveFold || isVisible) return;
+
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setIsVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setIsVisible(true);
+            observer.disconnect();
+          }
+        });
+      },
+      { rootMargin: "450px 0px" } // Pre-render 450px before entering viewport for seamless scroll
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isAboveFold, isVisible]);
+
+  return (
+    <section
+      id={`category-${category.id}`}
+      ref={containerRef}
+      className="scroll-mt-60"
+    >
+      <h2 className="text-sm font-bold text-[#5C5346] tracking-tight mb-3 flex items-center gap-1.5">
+        <span>{getCategoryEmoji(category.name)}</span>
+        <span>{category.name}</span>
+        <span className="text-[11px] text-[#7E7465] font-normal">
+          ({category.items.length})
+        </span>
+      </h2>
+
+      {isVisible ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {category.items.map((item) => (
+            <DishCard
+              key={item.id}
+              item={item}
+              feedback={feedbackMap[item.id]}
+              onSelect={onSelectDish}
+            />
+          ))}
+        </div>
+      ) : (
+        /* Zero layout shift, zero network bandwidth placeholder */
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 animate-pulse">
+          {category.items.map((item) => (
+            <div
+              key={item.id}
+              className="h-28 rounded-3xl bg-white/80 border border-[#E3E0DE]/70 p-3.5 flex gap-3.5"
+            >
+              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-[#EAE8E5] shrink-0" />
+              <div className="flex-1 space-y-2 py-1.5">
+                <div className="h-4 bg-[#E3E0DE]/70 rounded w-3/4" />
+                <div className="h-3 bg-[#E3E0DE]/40 rounded w-1/2" />
+                <div className="h-3 bg-[#E3E0DE]/30 rounded w-5/6" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -796,27 +917,17 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
         )}
 
         {/* 1. Direct Matching Dishes */}
-        {exactMatchesByCat.map((category) => (
-          <section key={category.id} id={`category-${category.id}`} className="scroll-mt-60">
-            <h2 className="text-sm font-bold text-[#5C5346] tracking-tight mb-3 flex items-center gap-1.5">
-              <span>{getCategoryEmoji(category.name)}</span>
-              <span>{category.name}</span>
-              <span className="text-[11px] text-[#7E7465] font-normal">
-                ({category.items.length})
-              </span>
-            </h2>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {category.items.map((item) => (
-                <DishCard
-                  key={item.id}
-                  item={item}
-                  feedback={feedbackMap[item.id]}
-                  onSelect={setSelectedDish}
-                />
-              ))}
-            </div>
-          </section>
+        {/* 1. Direct Matching Dishes (On-Demand Progressive Rendering) */}
+        {exactMatchesByCat.map((category, catIndex) => (
+          <OnDemandCategorySection
+            key={category.id}
+            category={category}
+            categoryIndex={catIndex}
+            isSearching={isSearching}
+            isActiveCategory={activeCategoryId === category.id}
+            feedbackMap={feedbackMap}
+            onSelectDish={setSelectedDish}
+          />
         ))}
 
         {/* 2. Zero Exact Matches: Show Similar Dishes / Alternatives */}
@@ -933,27 +1044,32 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
           onAddToCart={(item, qty, variant, addons) => {
             addItem(item, qty, variant, addons);
             setSelectedDish(null);
-            setIsCartOpen(true);
+            // Do not redirect directly to place order; allow customer to continue adding items
+            triggerServiceAlert(`Added ${qty}x ${item.name} to order 🍽️ Tap the bottom bar when ready to review & place order.`);
           }}
         />
       )}
 
-      {/* Cart & Checkout Slide-Over Drawer */}
-      <CartDrawer
-        isOpen={isCartOpen}
-        onClose={() => setIsCartOpen(false)}
-        qrToken={qrToken}
-        tableNumber={tableContext?.table_number}
-        restaurantName={tableContext?.restaurant_name}
-        allMenuItems={allDishes}
-      />
+      {/* Cart & Checkout Slide-Over Drawer - Loaded on Demand */}
+      {isCartOpen && (
+        <CartDrawer
+          isOpen={isCartOpen}
+          onClose={() => setIsCartOpen(false)}
+          qrToken={qrToken}
+          tableNumber={tableContext?.table_number}
+          restaurantName={tableContext?.restaurant_name}
+          allMenuItems={allDishes}
+        />
+      )}
 
-      {/* Floating Movable Circular Kitchen Tracker Popup */}
-      <FloatingKitchenPopup
-        orderToken={activeOrderToken}
-        tableNumber={tableContext?.table_number}
-        restaurantName={tableContext?.restaurant_name}
-      />
+      {/* Floating Movable Kitchen Tracker Popup - Mounted only when active order exists */}
+      {activeOrderToken && (
+        <FloatingKitchenPopup
+          orderToken={activeOrderToken}
+          tableNumber={tableContext?.table_number}
+          restaurantName={tableContext?.restaurant_name}
+        />
+      )}
     </div>
   );
 }

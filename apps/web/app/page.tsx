@@ -29,7 +29,11 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import { playNotificationChime } from "@/lib/useWebSocket";
-import SystemDemoModal from "@/components/demo/SystemDemoModal";
+import dynamic from "next/dynamic";
+
+const SystemDemoModal = dynamic(() => import("@/components/demo/SystemDemoModal"), {
+  ssr: false,
+});
 
 // Interactive Simulation Order Steps
 const SIMULATION_STEPS = [
@@ -1019,11 +1023,13 @@ export default function LandingPage() {
         </div>
       </footer>
 
-      {/* System Walkthrough Demo Modal */}
-      <SystemDemoModal
-        isOpen={isSystemDemoOpen}
-        onClose={() => setIsSystemDemoOpen(false)}
-      />
+      {/* System Walkthrough Demo Modal - Loaded on Demand */}
+      {isSystemDemoOpen && (
+        <SystemDemoModal
+          isOpen={isSystemDemoOpen}
+          onClose={() => setIsSystemDemoOpen(false)}
+        />
+      )}
     </div>
   );
 }

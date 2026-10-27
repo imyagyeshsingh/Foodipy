@@ -31,7 +31,12 @@ import {
 } from "@/lib/api";
 import { InstagramIcon, YoutubeIcon } from "@/components/icons/SocialIcons";
 import { RestaurantSwitcher } from "@/components/RestaurantSwitcher";
-import PromoBannerManagerModal from "@/components/admin/PromoBannerManagerModal";
+import dynamic from "next/dynamic";
+
+const PromoBannerManagerModal = dynamic(
+  () => import("@/components/admin/PromoBannerManagerModal"),
+  { ssr: false }
+);
 
 const SAMPLE_PHOTO_PRESETS = [
   {
@@ -69,8 +74,13 @@ export default function AdminMenuPage() {
   const [menuItems, setMenuItems] = useState<MenuItemAdmin[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [visibleCount, setVisibleCount] = useState(12);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setVisibleCount(12);
+  }, [selectedCategoryId, searchQuery]);
 
   // Modals
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -683,36 +693,39 @@ export default function AdminMenuPage() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredItems.map((item) => {
-              const photoAsset = item.assets.find((a) => a.asset_type === "IMAGE");
-              const modelAsset = item.assets.find((a) => a.asset_type === "MODEL_3D");
-              const activeVideo = item.videos?.[0];
-              const formattedPrice = `${item.currency === "INR" ? "₹" : "$"}${(item.price_minor / 100).toFixed(2)}`;
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredItems.slice(0, visibleCount).map((item) => {
+                const photoAsset = item.assets.find((a) => a.asset_type === "IMAGE");
+                const modelAsset = item.assets.find((a) => a.asset_type === "MODEL_3D");
+                const activeVideo = item.videos?.[0];
+                const formattedPrice = `${item.currency === "INR" ? "₹" : "$"}${(item.price_minor / 100).toFixed(2)}`;
 
-              return (
-                <div
-                  key={item.id}
-                  className={`rounded-3xl border transition-all flex flex-col justify-between overflow-hidden bg-white cute-shadow-sm ${
-                    item.is_available
-                      ? "border-[#E3E0DE] hover:border-[#8C6057]/50"
-                      : "border-red-200 opacity-75 bg-rose-50/20"
-                  }`}
-                >
-                  {/* Top Media Bar */}
-                  <div className="relative h-44 w-full bg-[#F0F2EF] overflow-hidden">
-                    {photoAsset ? (
-                      <img
-                        src={photoAsset.provider_url}
-                        alt={item.name}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        onError={(e) => {
-                          e.currentTarget.onerror = null;
-                          e.currentTarget.src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80";
-                        }}
-                      />
-                    ) : (
+                return (
+                  <div
+                    key={item.id}
+                    className={`rounded-3xl border transition-all flex flex-col justify-between overflow-hidden bg-white cute-shadow-sm ${
+                      item.is_available
+                        ? "border-[#E3E0DE] hover:border-[#8C6057]/50"
+                        : "border-red-200 opacity-75 bg-rose-50/20"
+                    }`}
+                  >
+                    {/* Top Media Bar */}
+                    <div className="relative h-44 w-full bg-[#F0F2EF] overflow-hidden">
+                      {photoAsset ? (
+                        <img
+                          src={photoAsset.provider_url}
+                          alt={item.name}
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80";
+                          }}
+                        />
+                      ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center text-[#7E7465] bg-[#F0F2EF]">
                         <ChefHat className="w-10 h-10 mb-2 text-[#A89F91]" />
                         <span className="text-[10px] uppercase font-bold tracking-wider text-[#7E7465]">
@@ -808,6 +821,23 @@ export default function AdminMenuPage() {
               );
             })}
           </div>
+
+          {/* Progressive On-Demand Batching (Amazon & Flipkart Pattern) */}
+          {filteredItems.length > visibleCount && (
+            <div className="pt-8 pb-4 text-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 12)}
+                className="px-6 py-2.5 rounded-2xl bg-white hover:bg-[#F0F2EF] border border-[#E3E0DE] text-xs font-bold text-[#5C5346] transition-all cute-shadow-xs active:scale-95 inline-flex items-center gap-2 cursor-pointer shadow-xs"
+              >
+                <span>Load More Dishes</span>
+                <span className="px-2 py-0.5 rounded-full bg-[#D9EAD6] text-[#3D5A38] text-[10px] font-bold">
+                  +{Math.min(12, filteredItems.length - visibleCount)} remaining
+                </span>
+              </button>
+            </div>
+          )}
+          </>
         )}
         </>
         )}
@@ -1262,14 +1292,16 @@ export default function AdminMenuPage() {
         document.body
       )}
 
-      {/* Promo & Offer Banners Manager Modal for Cafe Owner */}
-      <PromoBannerManagerModal
-        isOpen={isBannerModalOpen}
-        onClose={() => setIsBannerModalOpen(false)}
-        userId={profile?.user_id || "owner"}
-        restaurantId={profile?.restaurant?.id}
-        categories={categories}
-      />
+      {/* Promo & Offer Banners Manager Modal for Cafe Owner - Loaded on Demand */}
+      {isBannerModalOpen && (
+        <PromoBannerManagerModal
+          isOpen={isBannerModalOpen}
+          onClose={() => setIsBannerModalOpen(false)}
+          userId={profile?.user_id || "owner"}
+          restaurantId={profile?.restaurant?.id}
+          categories={categories}
+        />
+      )}
     </div>
   );
 }
