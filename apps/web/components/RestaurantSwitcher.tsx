@@ -32,6 +32,7 @@ export function RestaurantSwitcher({
       localStorage.removeItem("active_restaurant_name");
       localStorage.removeItem("active_restaurant_slug");
       localStorage.removeItem("active_restaurant_pin");
+      sessionStorage.clear();
       window.location.href = "/login";
     }
   };

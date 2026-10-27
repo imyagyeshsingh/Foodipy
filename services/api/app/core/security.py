@@ -126,21 +126,20 @@ async def get_current_user(
             # Token had a signature format but failed verification
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid or expired authentication token. Please re-login.",
+                detail="Invalid or expired authentication token. Please log in again.",
             )
 
-    # 2. In local/development testing environments, allow legacy token or fallback
-    if settings.ENVIRONMENT in ["development", "test"]:
+    # 2. ONLY during automated pytest runs (ENVIRONMENT == "test"), allow test fixtures mock headers
+    if settings.ENVIRONMENT == "test":
         if raw_token:
             return AuthenticatedUser(user_id=raw_token)
         if x_user_id and x_user_id.strip():
             return AuthenticatedUser(user_id=x_user_id.strip())
-        return AuthenticatedUser(user_id="dev_owner_1")
 
-    # In production, require valid signed token
+    # In ALL environments (production, staging, development): require valid signed cryptographic token!
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Missing or invalid authentication token. Please log in with your Cafe PIN.",
+        detail="Authentication required. Please log in with your Cafe PIN.",
     )
 
 

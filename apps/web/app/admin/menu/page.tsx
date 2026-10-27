@@ -22,6 +22,7 @@ import {
   Utensils,
   Image as ImageIcon,
   Menu,
+  Lock,
 } from "lucide-react";
 import {
   api,
@@ -151,14 +152,34 @@ export default function AdminMenuPage() {
   const [inlineCategoryName, setInlineCategoryName] = useState("");
   const [isCreatingInlineCat, setIsCreatingInlineCat] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [isAuthorized, setIsAuthorized] = useState<boolean>(() => {
+    if (typeof window !== "undefined") {
+      const token = localStorage.getItem("auth_token");
+      const userId = localStorage.getItem("auth_user_id");
+      return Boolean(token && userId);
+    }
+    return false;
+  });
 
   const testUserId =
     typeof window !== "undefined"
-      ? localStorage.getItem("auth_user_id") || "user_owner_demo"
-      : "user_owner_demo";
+      ? localStorage.getItem("auth_user_id") || ""
+      : "";
 
   const loadData = async (targetRestaurantId?: string) => {
     try {
+      const currentToken = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+      const currentUserId = typeof window !== "undefined" ? localStorage.getItem("auth_user_id") : null;
+      if (!currentToken || !currentUserId) {
+        setIsAuthorized(false);
+        setLoading(false);
+        if (typeof window !== "undefined") {
+          window.location.href = "/login";
+        }
+        return;
+      }
+      setIsAuthorized(true);
+
       // If we don't have items in cache, show skeleton; otherwise keep displaying current items
       if (menuItems.length === 0) {
         setLoading(true);
@@ -227,11 +248,15 @@ export default function AdminMenuPage() {
   useEffect(() => {
     setMounted(true);
     if (typeof window !== "undefined") {
+      const storedToken = localStorage.getItem("auth_token");
       const storedUser = localStorage.getItem("auth_user_id");
-      if (!storedUser) {
+      if (!storedToken || !storedUser) {
+        setIsAuthorized(false);
+        sessionStorage.clear();
         window.location.href = "/login";
         return;
       }
+      setIsAuthorized(true);
     }
     loadData();
   }, []);
@@ -434,6 +459,28 @@ export default function AdminMenuPage() {
       return () => clearTimeout(timer);
     }
   }, [visibleCount, filteredItems.length]);
+
+  if (mounted && !isAuthorized) {
+    return (
+      <div className="min-h-screen bg-[#F0F2EF] flex items-center justify-center p-6 text-center">
+        <div className="bg-white p-8 rounded-3xl border border-[#E3E0DE] cute-shadow-sm max-w-sm w-full space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-[#D9EAD6] border border-[#c5e0c5] flex items-center justify-center mx-auto text-[#3D5A38]">
+            <Lock className="w-6 h-6 stroke-[2.2]" />
+          </div>
+          <h2 className="text-base font-bold text-[#5C5346]">Authorized Access Only</h2>
+          <p className="text-xs text-[#7E7465]">
+            Please log in with your Cafe PIN to manage the restaurant menu, dishes, and banners.
+          </p>
+          <Link
+            href="/login"
+            className="block w-full py-2.5 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white font-bold text-xs transition-colors shadow-xs"
+          >
+            Go to Cafe Login
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F0F2EF] text-[#5C5346] selection:bg-[#E3E0DE] selection:text-[#5C5346] flex flex-col">

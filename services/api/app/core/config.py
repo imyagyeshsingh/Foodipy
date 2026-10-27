@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     )
 
     APP_NAME: str = "Interactive 3D Restaurant Platform API"
-    ENVIRONMENT: str = "development"
+    ENVIRONMENT: str = "production"
     LOG_LEVEL: str = "INFO"
     API_V1_STR: str = "/api/v1"
 

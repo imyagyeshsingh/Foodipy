@@ -61,8 +61,6 @@ export async function fetchApi<T>(
 
   if (effectiveToken && !headers["Authorization"]) {
     headers["Authorization"] = `Bearer ${effectiveToken}`;
-  } else if (effectiveUserId && !headers["Authorization"]) {
-    headers["Authorization"] = `Bearer ${effectiveUserId}`;
   }
   if (effectiveUserId) {
     headers["X-User-ID"] = effectiveUserId;
@@ -96,6 +94,20 @@ export async function fetchApi<T>(
   }
 
   if (!response.ok) {
+    // If unauthorized, clear stale credentials and redirect to login
+    if (response.status === 401 && typeof window !== "undefined") {
+      if (!window.location.pathname.startsWith("/login") && !window.location.pathname.startsWith("/menu")) {
+        localStorage.removeItem("auth_token");
+        localStorage.removeItem("auth_user_id");
+        localStorage.removeItem("active_restaurant_id");
+        localStorage.removeItem("active_restaurant_name");
+        localStorage.removeItem("active_restaurant_slug");
+        localStorage.removeItem("active_restaurant_pin");
+        sessionStorage.clear();
+        window.location.href = "/login";
+      }
+    }
+
     let errorData = null;
     try {
       errorData = await response.json();

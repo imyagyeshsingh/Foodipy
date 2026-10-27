@@ -26,6 +26,7 @@ import {
   Star,
   Flag,
   MessageSquare,
+  Lock,
 } from "lucide-react";
 import {
   api,
@@ -44,8 +45,8 @@ import { RestaurantSwitcher } from "@/components/RestaurantSwitcher";
 
 const getEffectiveUserId = () =>
   typeof window !== "undefined"
-    ? localStorage.getItem("auth_user_id") || "user_owner_demo"
-    : "user_owner_demo";
+    ? localStorage.getItem("auth_user_id") || ""
+    : "";
 
 const STATUS_FILTERS = [
   { key: "ALL", label: "All Tickets" },
@@ -58,6 +59,15 @@ const STATUS_FILTERS = [
 
 export default function AdminOrdersPage() {
   const DEMO_USER_ID = getEffectiveUserId();
+  const [mounted, setMounted] = useState(false);
+  const [isAuthorized, setIsAuthorized] = useState<boolean>(() => {
+    if (typeof window !== "undefined") {
+      const token = localStorage.getItem("auth_token");
+      const userId = localStorage.getItem("auth_user_id");
+      return Boolean(token && userId);
+    }
+    return false;
+  });
   const [profile, setProfile] = useState<RestaurantMeResponse | null>(null);
   const [orders, setOrders] = useState<OrderDetail[]>([]);
   const [tables, setTables] = useState<TableItem[]>([]);
@@ -149,12 +159,17 @@ export default function AdminOrdersPage() {
   };
 
   useEffect(() => {
+    setMounted(true);
     if (typeof window !== "undefined") {
+      const storedToken = localStorage.getItem("auth_token");
       const storedUser = localStorage.getItem("auth_user_id");
-      if (!storedUser) {
+      if (!storedToken || !storedUser) {
+        setIsAuthorized(false);
+        sessionStorage.clear();
         window.location.href = "/login";
         return;
       }
+      setIsAuthorized(true);
     }
     loadData();
     // Background polling reconciliation in case of network drops
@@ -360,6 +375,28 @@ export default function AdminOrdersPage() {
       setSubmittingOrder(false);
     }
   };
+
+  if (mounted && !isAuthorized) {
+    return (
+      <div className="min-h-screen bg-[#F0F2EF] flex items-center justify-center p-6 text-center">
+        <div className="bg-white p-8 rounded-3xl border border-[#E3E0DE] cute-shadow-sm max-w-sm w-full space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-[#D9EAD6] border border-[#c5e0c5] flex items-center justify-center mx-auto text-[#3D5A38]">
+            <Lock className="w-6 h-6 stroke-[2.2]" />
+          </div>
+          <h2 className="text-base font-bold text-[#5C5346]">Authorized Access Only</h2>
+          <p className="text-xs text-[#7E7465]">
+            Please log in with your Cafe PIN to view live orders and manage kitchen tickets.
+          </p>
+          <Link
+            href="/login"
+            className="block w-full py-2.5 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white font-bold text-xs transition-colors shadow-xs"
+          >
+            Go to Cafe Login
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F0F2EF] text-[#5C5346] selection:bg-[#E3E0DE] selection:text-[#5C5346] flex flex-col font-sans">

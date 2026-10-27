@@ -1,7 +1,10 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
+from services.api.app.core.config import settings
 from services.api.app.db.session import engine
 from services.api.app.main import app
+
+settings.ENVIRONMENT = "test"
 
 
 @pytest.fixture(scope="session", autouse=True)
