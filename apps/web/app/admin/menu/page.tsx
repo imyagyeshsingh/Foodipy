@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
@@ -69,17 +69,55 @@ const SAMPLE_VIDEO_PRESETS = [
 ];
 
 export default function AdminMenuPage() {
-  const [profile, setProfile] = useState<RestaurantMeResponse | null>(null);
-  const [categories, setCategories] = useState<CategoryItem[]>([]);
-  const [menuItems, setMenuItems] = useState<MenuItemAdmin[]>([]);
+  const [profile, setProfile] = useState<RestaurantMeResponse | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const cached = sessionStorage.getItem("admin_profile");
+        if (cached) return JSON.parse(cached);
+      } catch {}
+    }
+    return null;
+  });
+  const [categories, setCategories] = useState<CategoryItem[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const savedId = localStorage.getItem("active_restaurant_id");
+        const cached = sessionStorage.getItem(`admin_cats_${savedId || ""}`);
+        if (cached) return JSON.parse(cached);
+      } catch {}
+    }
+    return [];
+  });
+  const [menuItems, setMenuItems] = useState<MenuItemAdmin[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const savedId = localStorage.getItem("active_restaurant_id");
+        const cached = sessionStorage.getItem(`admin_items_${savedId || ""}`);
+        if (cached) return JSON.parse(cached);
+      } catch {}
+    }
+    return [];
+  });
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
-  const [visibleCount, setVisibleCount] = useState(12);
-  const [loading, setLoading] = useState(true);
+  // Start with upper 6 items (top 2 rows) so user sees content immediately with zero blank screen
+  const [visibleCount, setVisibleCount] = useState(6);
+  const [loading, setLoading] = useState(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const savedId = localStorage.getItem("active_restaurant_id");
+        const cached = sessionStorage.getItem(`admin_items_${savedId || ""}`);
+        if (cached && JSON.parse(cached).length > 0) return false;
+      } catch {}
+    }
+    return true;
+  });
   const [error, setError] = useState<string | null>(null);
 
+  const loadSentinelRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
-    setVisibleCount(12);
+    setVisibleCount(6);
   }, [selectedCategoryId, searchQuery]);
 
   // Modals
@@ -121,7 +159,10 @@ export default function AdminMenuPage() {
 
   const loadData = async (targetRestaurantId?: string) => {
     try {
-      setLoading(true);
+      // If we don't have items in cache, show skeleton; otherwise keep displaying current items
+      if (menuItems.length === 0) {
+        setLoading(true);
+      }
       setError(null);
       let me: RestaurantMeResponse | null = null;
       try {
@@ -132,6 +173,7 @@ export default function AdminMenuPage() {
         setProfile(me);
         if (typeof window !== "undefined" && me?.restaurant?.id) {
           localStorage.setItem("active_restaurant_id", me.restaurant.id);
+          sessionStorage.setItem("admin_profile", JSON.stringify(me));
         }
       } catch {
         setProfile(null);
@@ -148,6 +190,12 @@ export default function AdminMenuPage() {
       ]);
       setCategories(cats);
       setMenuItems(items);
+      if (typeof window !== "undefined") {
+        try {
+          sessionStorage.setItem(`admin_cats_${restId}`, JSON.stringify(cats));
+          sessionStorage.setItem(`admin_items_${restId}`, JSON.stringify(items));
+        } catch {}
+      }
       if (cats.length > 0) {
         setItemCatId(cats[0].id);
       } else {
@@ -350,6 +398,42 @@ export default function AdminMenuPage() {
       (item.description && item.description.toLowerCase().includes(searchQuery.toLowerCase()));
     return matchesCategory && matchesSearch;
   });
+
+  // Automatic Infinite Scroll: loads next row automatically 350px before user reaches the bottom
+  useEffect(() => {
+    const sentinel = loadSentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          setVisibleCount((prev) => {
+            if (prev < filteredItems.length) {
+              return Math.min(prev + 6, filteredItems.length);
+            }
+            return prev;
+          });
+        }
+      },
+      {
+        rootMargin: "350px 0px",
+        threshold: 0.01,
+      }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [filteredItems.length, visibleCount]);
+
+  // Progressive background unrolling: automatically expands subsequent rows so user never waits
+  useEffect(() => {
+    if (visibleCount < filteredItems.length) {
+      const timer = setTimeout(() => {
+        setVisibleCount((prev) => Math.min(prev + 6, filteredItems.length));
+      }, 350);
+      return () => clearTimeout(timer);
+    }
+  }, [visibleCount, filteredItems.length]);
 
   return (
     <div className="min-h-screen bg-[#F0F2EF] text-[#5C5346] selection:bg-[#E3E0DE] selection:text-[#5C5346] flex flex-col">
@@ -673,10 +757,28 @@ export default function AdminMenuPage() {
             )}
 
         {/* Dishes Grid */}
-        {loading ? (
-          <div className="py-24 text-center text-[#7E7465]">
-            <div className="w-7 h-7 border-2 border-[#E3E0DE] border-t-[#8C6057] rounded-full animate-spin mx-auto mb-3" />
-            <p className="text-xs font-medium">Loading culinary catalog...</p>
+        {loading && menuItems.length === 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[1, 2, 3, 4, 5, 6].map((idx) => (
+              <div
+                key={idx}
+                className="rounded-3xl border border-[#E3E0DE] bg-white overflow-hidden cute-shadow-sm animate-pulse"
+              >
+                <div className="h-44 w-full bg-[#EAE8E5]" />
+                <div className="p-4 space-y-3">
+                  <div className="flex justify-between items-center">
+                    <div className="h-4 bg-[#EAE8E5] rounded-md w-2/3" />
+                    <div className="h-4 bg-[#EAE8E5] rounded-md w-16" />
+                  </div>
+                  <div className="h-3 bg-[#EAE8E5] rounded-md w-4/5" />
+                  <div className="h-3 bg-[#EAE8E5] rounded-md w-1/2" />
+                  <div className="flex justify-between items-center pt-2">
+                    <div className="h-7 bg-[#EAE8E5] rounded-xl w-32" />
+                    <div className="h-7 bg-[#EAE8E5] rounded-xl w-8" />
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         ) : filteredItems.length === 0 ? (
           <div className="py-24 text-center border-2 border-dashed border-[#E3E0DE] rounded-3xl bg-white cute-shadow-sm">
@@ -695,7 +797,7 @@ export default function AdminMenuPage() {
         ) : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredItems.slice(0, visibleCount).map((item) => {
+              {filteredItems.slice(0, visibleCount).map((item, index) => {
                 const photoAsset = item.assets.find((a) => a.asset_type === "IMAGE");
                 const modelAsset = item.assets.find((a) => a.asset_type === "MODEL_3D");
                 const activeVideo = item.videos?.[0];
@@ -717,7 +819,7 @@ export default function AdminMenuPage() {
                           src={photoAsset.provider_url}
                           alt={item.name}
                           referrerPolicy="no-referrer"
-                          loading="lazy"
+                          loading={index < 6 ? "eager" : "lazy"}
                           decoding="async"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           onError={(e) => {
@@ -822,19 +924,18 @@ export default function AdminMenuPage() {
             })}
           </div>
 
-          {/* Progressive On-Demand Batching (Amazon & Flipkart Pattern) */}
+          {/* Automatic Infinite Scroll Sentinel (Zero blank screen, no manual button needed) */}
           {filteredItems.length > visibleCount && (
-            <div className="pt-8 pb-4 text-center">
-              <button
-                type="button"
-                onClick={() => setVisibleCount((prev) => prev + 12)}
-                className="px-6 py-2.5 rounded-2xl bg-white hover:bg-[#F0F2EF] border border-[#E3E0DE] text-xs font-bold text-[#5C5346] transition-all cute-shadow-xs active:scale-95 inline-flex items-center gap-2 cursor-pointer shadow-xs"
-              >
-                <span>Load More Dishes</span>
-                <span className="px-2 py-0.5 rounded-full bg-[#D9EAD6] text-[#3D5A38] text-[10px] font-bold">
-                  +{Math.min(12, filteredItems.length - visibleCount)} remaining
-                </span>
-              </button>
+            <div
+              ref={loadSentinelRef}
+              className="w-full h-10 flex items-center justify-center my-4"
+              aria-hidden="true"
+            >
+              <div className="flex items-center gap-1.5 text-xs font-medium text-[#7E7465]/60 animate-pulse">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#8C6057]/40" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#8C6057]/60" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#8C6057]/40" />
+              </div>
             </div>
           )}
           </>
