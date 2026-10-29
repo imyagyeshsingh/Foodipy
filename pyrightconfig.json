@@ -1,0 +1,11 @@
+{
+  "include": [
+    "services/api"
+  ],
+  "extraPaths": [
+    ".",
+    "services/api"
+  ],
+  "venvPath": "services/api",
+  "venv": ".venv"
+}

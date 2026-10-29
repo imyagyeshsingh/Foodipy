@@ -33,11 +33,19 @@ class OrderSubmitPublic(BaseModel):
     qr_token: str = Field(..., description="Table cryptographic QR token from URL")
     items: List[OrderItemCreate] = Field(..., min_length=1, description="Order line items")
     special_instructions: Optional[str] = Field(default=None, max_length=500)
-    customer_name: Optional[str] = Field(default=None, max_length=100)
+    customer_name: str = Field(..., min_length=1, max_length=100, description="Customer name is required")
     customer_phone: Optional[str] = Field(default=None, max_length=20)
     idempotency_key: Optional[str] = Field(default=None, max_length=128)
 
-    @field_validator("special_instructions", "customer_name", "customer_phone", mode="after")
+    @field_validator("customer_name", mode="after")
+    @classmethod
+    def validate_customer_name(cls, v: str) -> str:
+        clean = sanitize_text(v)
+        if not clean or len(clean.strip()) == 0:
+            raise ValueError("Customer name is required to place a table order")
+        return clean.strip()
+
+    @field_validator("special_instructions", "customer_phone", mode="after")
     @classmethod
     def clean_fields(cls, v: Optional[str]) -> Optional[str]:
         return sanitize_text(v)

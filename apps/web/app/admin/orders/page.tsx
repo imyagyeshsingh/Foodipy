@@ -592,12 +592,20 @@ export default function AdminOrdersPage() {
                   }`}
                 >
                   <div>
-                    {/* Header: Table + Code + Time */}
+                    {/* Header: Table + Customer + Code + Time */}
                     <div className="flex items-start justify-between gap-2 mb-3">
                       <div>
-                        <span className="px-2.5 py-0.5 rounded-lg bg-[#F0F2EF] text-[#5C5346] font-bold text-xs inline-block mb-1 border border-[#E3E0DE]">
-                          {ord.table_number || "Table Order"}
-                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                          <span className="px-2.5 py-0.5 rounded-lg bg-[#F0F2EF] text-[#5C5346] font-bold text-xs inline-block border border-[#E3E0DE]">
+                            {ord.table_number || "Table Order"}
+                          </span>
+                          {ord.customer_name && (
+                            <span className="px-2 py-0.5 rounded-lg bg-[#D9EAD6] text-[#2F5233] font-bold text-xs inline-flex items-center gap-1 border border-[#2F5233]/20 shadow-xs">
+                              <span>👤</span>
+                              <span>{ord.customer_name}</span>
+                            </span>
+                          )}
+                        </div>
                         <div className="flex items-center gap-1.5 text-[11px] text-[#7E7465]">
                           <span className="font-mono font-bold text-[#5C5346]">#{ord.order_code}</span>
                           <span>&bull;</span>
@@ -930,6 +938,7 @@ export default function AdminOrdersPage() {
                   </h2>
                   <span className="text-xs text-[#7E7465]">
                     #{paymentOrder.order_code} &bull; {paymentOrder.table_number || "Table Order"}
+                    {paymentOrder.customer_name ? ` (${paymentOrder.customer_name})` : ""}
                   </span>
                 </div>
               </div>

@@ -498,7 +498,7 @@ export const api = {
     qr_token: string;
     items: Array<{ menu_item_id: string; quantity: number; variant_id?: string; addon_ids?: string[]; special_instructions?: string }>;
     special_instructions?: string;
-    customer_name?: string;
+    customer_name: string;
     customer_phone?: string;
     idempotency_key?: string;
   }) =>

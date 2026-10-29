@@ -110,8 +110,8 @@ export default function LandingPage() {
 
   // Calculations
   const currentMonthlyRevenue = dailyTables * averageCheck * 30;
-  const projectedAuraLiftPercent = 23; // +23% average lift from visual food menus & upsells
-  const additionalMonthlyRevenue = Math.round(currentMonthlyRevenue * (projectedAuraLiftPercent / 100));
+  const projectedLiftPercent = 23; // +23% average lift from visual food menus & upsells
+  const additionalMonthlyRevenue = Math.round(currentMonthlyRevenue * (projectedLiftPercent / 100));
   const savedWaiterHoursPerMonth = Math.round(dailyTables * 30 * 0.04); // ~2.4 mins saved per table in ordering back-and-forth
 
   const dishes = {
@@ -860,7 +860,7 @@ export default function LandingPage() {
 
                 <div className="p-3.5 rounded-xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#7E7465] space-y-1">
                   <div className="font-bold text-[#5C5346]">Based on industry analytics:</div>
-                  <div>&bull; 3D visualization boosts beverage &amp; dessert orders by <strong className="text-[#8C6057]">+23%</strong></div>
+                  <div>&bull; Appetizing food photography &amp; chef reels boost beverage &amp; dessert orders by <strong className="text-[#8C6057]">+23%</strong></div>
                   <div>&bull; Direct table ordering turns tables <strong className="text-[#2F4F2F]">12 minutes faster</strong></div>
                 </div>
               </div>
@@ -877,7 +877,7 @@ export default function LandingPage() {
                     +₹{additionalMonthlyRevenue.toLocaleString()}
                   </div>
                   <div className="text-xs text-[#2F4F2F] font-bold mt-1">
-                    (+{projectedAuraLiftPercent}% lift on existing ticket sales)
+                    (+{projectedLiftPercent}% lift on existing ticket sales)
                   </div>
                 </div>
 
@@ -924,8 +924,8 @@ export default function LandingPage() {
               a: "Yes! In your Cafe Admin Menu Studio, you can link high-resolution food photos and paste any public Instagram Reel or YouTube Shorts URL. No specialized equipment or complex software required.",
             },
             {
-              q: "Can I add preparation videos from Instagram and YouTube?",
-              a: "Yes! In your Cafe Admin Menu Studio, you simply paste any public Instagram Reel URL or YouTube Shorts link into a dish. Foodipy embeds it into the dish detail view.",
+              q: "Can diners add multiple dishes to their cart and customize spice levels or add-ons?",
+              a: "Yes! Guests can browse categories, customize spice levels or size variants, select add-ons (like extra cheese or dips), and add multiple dishes to their cart at their own pace before sending a single combined order to the kitchen.",
             },
             {
               q: "How does the kitchen receive orders?",
