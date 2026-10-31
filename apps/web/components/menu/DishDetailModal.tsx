@@ -50,6 +50,14 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
   const [feedback, setFeedback] = useState<ItemAggregateFeedback | null>(null);
 
   useEffect(() => {
+    if (item?.video) {
+      setActiveTab("VIDEO");
+    } else {
+      setActiveTab("PHOTO");
+    }
+  }, [item?.id, item?.video]);
+
+  useEffect(() => {
     if (item?.id) {
       api.getMenuItemFeedback(item.id)
         .then(setFeedback)

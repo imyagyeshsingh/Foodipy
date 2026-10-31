@@ -380,6 +380,7 @@ async def attach_asset(
     db.add(asset)
     await db.commit()
     await db.refresh(asset)
+    invalidate_menu_cache(str(tenant.restaurant_id))
     return asset
 
 
@@ -406,6 +407,7 @@ async def remove_asset(
 
     await db.delete(asset)
     await db.commit()
+    invalidate_menu_cache(str(tenant.restaurant_id))
     return None
 
 
@@ -444,6 +446,7 @@ async def attach_social_video(
     db.add(video)
     await db.commit()
     await db.refresh(video)
+    invalidate_menu_cache(str(tenant.restaurant_id))
     return video
 
 
@@ -470,4 +473,5 @@ async def remove_social_video(
 
     await db.delete(video)
     await db.commit()
+    invalidate_menu_cache(str(tenant.restaurant_id))
     return None

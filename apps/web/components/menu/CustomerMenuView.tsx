@@ -16,6 +16,7 @@ import {
   Sparkles,
   X,
   TrendingUp,
+  Play,
 } from "lucide-react";
 import { InstagramIcon, YoutubeIcon } from "@/components/icons/SocialIcons";
 import dynamic from "next/dynamic";
@@ -236,13 +237,19 @@ function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion 
 
         {/* Social Making Video Badge */}
         {item.video && (
-          <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-[#8C6057]/90 backdrop-blur-md text-white font-semibold text-[9px] flex items-center gap-1 shadow-sm">
+          <span
+            className={`absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full text-white font-bold text-[9px] flex items-center gap-1 shadow-md backdrop-blur-md ${
+              item.video.platform === "INSTAGRAM_REEL"
+                ? "bg-gradient-to-r from-pink-600 via-rose-600 to-amber-600"
+                : "bg-gradient-to-r from-red-600 to-rose-700"
+            }`}
+          >
             {item.video.platform === "INSTAGRAM_REEL" ? (
               <InstagramIcon className="w-2.5 h-2.5 text-white" />
             ) : (
               <YoutubeIcon className="w-2.5 h-2.5 text-white" />
             )}
-            <span>Making Reel</span>
+            <span>Watch Reel</span>
           </span>
         )}
       </div>
@@ -293,6 +300,13 @@ function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion 
                 <Star className="w-2.5 h-2.5 fill-[#8C6057] text-[#8C6057]" />
                 {feedback.average_rating.toFixed(1)}
                 <span className="text-[#7E7465] font-normal">({feedback.review_count})</span>
+              </span>
+            )}
+
+            {item.video && (
+              <span className="inline-flex items-center gap-1 text-[10px] text-[#8C6057] font-bold bg-[#8C6057]/10 px-2 py-0.5 rounded-md border border-[#8C6057]/20">
+                <Play className="w-2.5 h-2.5 fill-[#8C6057]" />
+                <span>Chef Reel</span>
               </span>
             )}
           </div>
