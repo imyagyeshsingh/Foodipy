@@ -40,7 +40,7 @@ export default function SocialVideoPlayer({
 
     if (isInstagram) {
       return (
-        <div className="relative w-full aspect-[9/16] max-h-[460px] mx-auto rounded-2xl overflow-hidden bg-black border border-white/10 shadow-2xl flex flex-col items-center">
+        <div className="relative w-full aspect-[9/16] max-h-[380px] sm:max-h-[460px] mx-auto rounded-2xl overflow-hidden bg-black border border-white/10 shadow-2xl flex flex-col items-center">
           <iframe
             src={`https://www.instagram.com/reel/${embedId}/embed/`}
             title={`Instagram Reel for ${dishName}`}
@@ -55,7 +55,7 @@ export default function SocialVideoPlayer({
 
   // Pre-play On-Demand Card (Fast load, zero third-party scripts loaded up front)
   return (
-    <div className="relative w-full h-56 sm:h-64 rounded-2xl overflow-hidden bg-gradient-to-br from-slate-900 via-[#101726] to-slate-950 border border-white/10 flex flex-col items-center justify-center p-6 text-center group">
+    <div className="relative w-full h-48 sm:h-64 rounded-2xl overflow-hidden bg-gradient-to-br from-slate-900 via-[#101726] to-slate-950 border border-white/10 flex flex-col items-center justify-center p-4 sm:p-6 text-center group">
       {/* Decorative background glow */}
       <div className={`absolute inset-0 opacity-15 blur-2xl pointer-events-none ${isInstagram ? "bg-gradient-to-tr from-pink-600 to-amber-500" : "bg-red-600"}`} />
 

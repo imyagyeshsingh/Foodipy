@@ -542,17 +542,17 @@ export default function CartDrawer({
                   placeholder="Extra napkins, less spicy, sauce on side... 🌿"
                   value={specialNotes}
                   onChange={(e) => setSpecialNotes(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] placeholder-[#A89F91] focus:outline-none focus:border-[#8C6057] transition-colors"
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-[#E3E0DE] text-sm sm:text-xs text-[#5C5346] placeholder-[#A89F91] focus:outline-none focus:border-[#8C6057] transition-colors"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#5C5346] mb-1.5 flex items-center justify-between">
-                  <span className="flex items-center gap-1">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label htmlFor="cart-customer-name" className="text-[11px] font-bold text-[#5C5346] flex items-center gap-1">
                     <span>✍️</span> Your Name <span className="text-red-500 font-bold">*</span>
-                  </span>
-                  <span className="text-[10px] text-[#8C6057] font-semibold">Required for table service</span>
-                </label>
+                  </label>
+                  <span className="text-[10px] text-[#8C6057] font-semibold">Required</span>
+                </div>
                 <input
                   id="cart-customer-name"
                   type="text"
@@ -562,7 +562,7 @@ export default function CartDrawer({
                     setCustomerName(e.target.value);
                     if (errorMessage) setErrorMessage(null);
                   }}
-                  className={`w-full px-3.5 py-2.5 rounded-2xl bg-white border text-xs text-[#5C5346] placeholder-[#A89F91] focus:outline-none transition-colors ${
+                  className={`w-full px-3.5 py-2.5 rounded-2xl bg-white border text-sm sm:text-xs text-[#5C5346] placeholder-[#A89F91] focus:outline-none transition-colors ${
                     errorMessage && !customerName.trim()
                       ? "border-red-400 focus:border-red-500 ring-2 ring-red-100"
                       : "border-[#E3E0DE] focus:border-[#8C6057]"

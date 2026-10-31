@@ -39,8 +39,9 @@ function RatingStarsDisplay({ rating, max = 5 }: { rating: number; max?: number 
 }
 
 export default function DishDetailModal({ item, onClose, onAddToCart }: DishDetailModalProps) {
+  // Always default to PHOTO first on mobile so diners immediately see the food!
   const [activeTab, setActiveTab] = useState<"PHOTO" | "VIDEO">(
-    item?.video ? "VIDEO" : "PHOTO"
+    item?.image_url ? "PHOTO" : (item?.video ? "VIDEO" : "PHOTO")
   );
   const [quantity, setQuantity] = useState(1);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
@@ -50,12 +51,14 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
   const [feedback, setFeedback] = useState<ItemAggregateFeedback | null>(null);
 
   useEffect(() => {
-    if (item?.video) {
-      setActiveTab("VIDEO");
-    } else {
-      setActiveTab("PHOTO");
-    }
-  }, [item?.id, item?.video]);
+    // Reset to photo view whenever a new dish is opened
+    setActiveTab(item?.image_url ? "PHOTO" : (item?.video ? "VIDEO" : "PHOTO"));
+    setQuantity(1);
+    setSelectedVariantId(
+      item?.variants?.find((v) => v.is_default)?.id || item?.variants?.[0]?.id || null
+    );
+    setSelectedAddonIds(new Set());
+  }, [item?.id]);
 
   useEffect(() => {
     if (item?.id) {
@@ -102,9 +105,9 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#433C32]/60 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-[#F0F2EF] border border-[#E3E0DE] shadow-2xl flex flex-col max-h-[92vh] overflow-hidden animate-slideUp text-[#5C5346]">
+      <div className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-[#F0F2EF] border border-[#E3E0DE] shadow-2xl flex flex-col max-h-[90vh] sm:max-h-[85vh] overflow-hidden animate-slideUp text-[#5C5346]">
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 pt-5 pb-3 border-b border-[#E3E0DE] bg-white shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-[#E3E0DE] bg-white shrink-0">
           <div className="flex items-center gap-2">
             <span className="text-base">👨‍🍳</span>
             <span className="text-xs font-bold text-[#5C5346] tracking-wide">
@@ -122,11 +125,11 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
 
         {/* Media Presentation Tabs (Photos & Making Videos) */}
         {hasBothMedia && (
-          <div className="px-6 pt-3 pb-2 flex items-center gap-2 shrink-0 bg-[#F0F2EF]">
+          <div className="px-4 sm:px-6 pt-2.5 pb-1.5 flex items-center gap-2 shrink-0 bg-[#F0F2EF]">
             {item.image_url && (
               <button
                 onClick={() => setActiveTab("PHOTO")}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
+                className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
                   activeTab === "PHOTO"
                     ? "bg-[#8C6057] text-white shadow-sm"
                     : "bg-white text-[#7E7465] hover:text-[#5C5346] border border-[#E3E0DE]"
@@ -140,21 +143,21 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
             {item.video && (
               <button
                 onClick={() => setActiveTab("VIDEO")}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
+                className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
                   activeTab === "VIDEO"
                     ? "bg-[#8C6057] text-white shadow-sm"
                     : "bg-white text-[#7E7465] hover:text-[#5C5346] border border-[#E3E0DE]"
                 }`}
               >
                 <Play className="w-3.5 h-3.5" />
-                <span>🎬 Making Video</span>
+                <span>🎬 Making Reel</span>
               </button>
             )}
           </div>
         )}
 
         {/* Media Viewer Display */}
-        <div className="px-6 py-2 bg-[#F0F2EF]">
+        <div className="px-4 sm:px-6 py-1.5 bg-[#F0F2EF]">
           {activeTab === "VIDEO" && item.video ? (
             <SocialVideoPlayer
               platform={item.video.platform}
@@ -163,7 +166,7 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
               dishName={item.name}
             />
           ) : item.image_url ? (
-            <div className="relative w-full h-64 rounded-2xl overflow-hidden bg-white border border-[#E3E0DE]">
+            <div className="relative w-full h-48 sm:h-64 rounded-2xl overflow-hidden bg-white border border-[#E3E0DE]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={item.image_url}
@@ -175,12 +178,22 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
                   e.currentTarget.src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80";
                 }}
               />
+              {item.video && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("VIDEO")}
+                  className="absolute bottom-2.5 right-2.5 px-3 py-1.5 rounded-xl bg-black/70 backdrop-blur-md hover:bg-black/85 text-white font-bold text-xs flex items-center gap-1.5 shadow-lg active:scale-95 transition-all"
+                >
+                  <Play className="w-3.5 h-3.5 fill-white text-white" />
+                  <span>Watch Reel</span>
+                </button>
+              )}
             </div>
           ) : null}
         </div>
 
         {/* Scrollable Dish Details Content */}
-        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4 bg-[#F0F2EF]">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-3.5 space-y-4 bg-[#F0F2EF]">
           {/* Title & Price */}
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -321,7 +334,7 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-4 border-t border-[#E3E0DE] bg-white flex items-center justify-between gap-3 relative z-20 shrink-0">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-[#E3E0DE] bg-white flex items-center justify-between gap-3 relative z-20 shrink-0">
           {/* Quantity Counter */}
           <div className="flex items-center gap-3 bg-[#F0F2EF] border border-[#E3E0DE] px-3.5 py-2.5 rounded-2xl">
             <button

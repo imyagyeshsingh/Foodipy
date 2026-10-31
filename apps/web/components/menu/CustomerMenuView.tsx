@@ -219,14 +219,14 @@ function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion 
       id={`dish-card-${item.id}`}
       data-testid="dish-card"
       onClick={() => onSelect(item)}
-      className={`group relative rounded-3xl p-3.5 bg-white transition-all flex gap-3.5 cursor-pointer active:scale-[0.99] cute-shadow-sm border ${
+      className={`group relative rounded-3xl p-3 sm:p-3.5 bg-white transition-all flex gap-3 sm:gap-3.5 cursor-pointer active:scale-[0.99] cute-shadow-sm border ${
         isSimilarSuggestion
           ? "border-[#8C6057]/40 bg-gradient-to-br from-white to-[#F0F2EF]"
           : "border-[#E3E0DE] hover:border-[#8C6057]/50"
       }`}
     >
       {/* Left: Thumbnail with interactive media badges */}
-      <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden bg-[#F0F2EF] border border-[#E3E0DE] shrink-0">
+      <div className="relative w-22 h-22 sm:w-28 sm:h-28 rounded-2xl overflow-hidden bg-[#F0F2EF] border border-[#E3E0DE] shrink-0">
         {item.image_url ? (
           <LazyDishImage src={item.image_url} alt={item.name} />
         ) : (
@@ -235,27 +235,23 @@ function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion 
           </div>
         )}
 
-        {/* Social Making Video Badge */}
+        {/* Compact Phone-Friendly Reel Badge */}
         {item.video && (
           <span
-            className={`absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full text-white font-bold text-[9px] flex items-center gap-1 shadow-md backdrop-blur-md ${
-              item.video.platform === "INSTAGRAM_REEL"
-                ? "bg-gradient-to-r from-pink-600 via-rose-600 to-amber-600"
-                : "bg-gradient-to-r from-red-600 to-rose-700"
-            }`}
+            className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-lg bg-black/65 backdrop-blur-md text-white font-semibold text-[9px] flex items-center gap-1 shadow-sm"
           >
             {item.video.platform === "INSTAGRAM_REEL" ? (
-              <InstagramIcon className="w-2.5 h-2.5 text-white" />
+              <InstagramIcon className="w-2.5 h-2.5 text-pink-400" />
             ) : (
-              <YoutubeIcon className="w-2.5 h-2.5 text-white" />
+              <YoutubeIcon className="w-2.5 h-2.5 text-red-500" />
             )}
-            <span>Watch Reel</span>
+            <span>Reel</span>
           </span>
         )}
       </div>
 
       {/* Right: Dish Info & Add Button */}
-      <div className="flex-1 flex flex-col justify-between py-0.5 min-w-0">
+      <div className="flex-1 flex flex-col justify-between min-w-0 py-0.5">
         <div>
           {categoryName && isSimilarSuggestion && (
             <span className="text-[10px] text-[#8C6057] font-bold tracking-wider uppercase block mb-0.5">
@@ -263,7 +259,7 @@ function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion 
             </span>
           )}
 
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1.5">
             <DietaryDot flags={item.dietary_flags} />
             <h3 className="font-bold text-sm text-[#5C5346] group-hover:text-[#433C32] transition-colors truncate">
               {item.name}
@@ -271,15 +267,15 @@ function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion 
           </div>
 
           {item.description && (
-            <p className="text-xs text-[#7E7465] line-clamp-2 mt-1 leading-relaxed">
+            <p className="text-xs text-[#7E7465] line-clamp-1 sm:line-clamp-2 mt-0.5 leading-relaxed">
               {item.description}
             </p>
           )}
 
           {/* Availability Status & Prep Indicator */}
-          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+          <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
             {isAvailable ? (
-              <span className="inline-flex items-center gap-1 text-[10px] text-[#3D6B35] font-semibold bg-[#D9EAD6]/60 px-2 py-0.5 rounded-md border border-[#D9EAD6]">
+              <span className="inline-flex items-center gap-1 text-[10px] text-[#3D6B35] font-semibold bg-[#D9EAD6]/60 px-1.5 py-0.5 rounded-md border border-[#D9EAD6]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#3D6B35]" />
                 <span>Available</span>
                 <span className="text-[#9E9486]">&bull;</span>
@@ -289,9 +285,9 @@ function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion 
                 </span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-[10px] text-[#8C6057] font-semibold px-2 py-0.5 rounded-md bg-[#8C6057]/10 border border-[#8C6057]/20">
+              <span className="inline-flex items-center gap-1 text-[10px] text-[#8C6057] font-semibold px-1.5 py-0.5 rounded-md bg-[#8C6057]/10 border border-[#8C6057]/20">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#8C6057]" />
-                <span>Currently Sold Out</span>
+                <span>Sold Out</span>
               </span>
             )}
 
@@ -299,14 +295,6 @@ function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion 
               <span className="flex items-center gap-1 text-[#5C5346] font-semibold bg-[#F0F2EF] px-1.5 py-0.5 rounded-md border border-[#E3E0DE] text-[10px]">
                 <Star className="w-2.5 h-2.5 fill-[#8C6057] text-[#8C6057]" />
                 {feedback.average_rating.toFixed(1)}
-                <span className="text-[#7E7465] font-normal">({feedback.review_count})</span>
-              </span>
-            )}
-
-            {item.video && (
-              <span className="inline-flex items-center gap-1 text-[10px] text-[#8C6057] font-bold bg-[#8C6057]/10 px-2 py-0.5 rounded-md border border-[#8C6057]/20">
-                <Play className="w-2.5 h-2.5 fill-[#8C6057]" />
-                <span>Chef Reel</span>
               </span>
             )}
           </div>
@@ -326,7 +314,7 @@ function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion 
                 e.stopPropagation();
                 onSelect(item);
               }}
-              className="px-4 py-1.5 rounded-xl bg-[#8C6057] hover:bg-[#784F47] text-white font-bold text-xs flex items-center gap-1 transition-all active:scale-95 shadow-sm"
+              className="px-3.5 py-1.5 rounded-xl bg-[#8C6057] hover:bg-[#784F47] text-white font-bold text-xs flex items-center gap-1 transition-all active:scale-95 shadow-sm min-h-[30px]"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>Add</span>
@@ -335,7 +323,7 @@ function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion 
             <button
               type="button"
               disabled
-              className="px-3.5 py-1.5 rounded-xl bg-[#E3E0DE] text-[#9E9486] font-medium text-xs flex items-center gap-1 cursor-not-allowed opacity-80"
+              className="px-3 py-1.5 rounded-xl bg-[#E3E0DE] text-[#9E9486] font-medium text-xs flex items-center gap-1 cursor-not-allowed opacity-80"
             >
               <span>Sold Out</span>
             </button>
@@ -821,7 +809,7 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
             placeholder="Search pizza, pasta, shakes, desserts... ☕🍕"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-9 py-2.5 rounded-2xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] placeholder-[#9E9486] focus:outline-none focus:border-[#8C6057] transition-colors shadow-sm"
+            className="w-full pl-9 pr-9 py-2.5 rounded-2xl bg-white border border-[#E3E0DE] text-sm sm:text-xs text-[#5C5346] placeholder-[#9E9486] focus:outline-none focus:border-[#8C6057] transition-colors shadow-sm"
           />
           {searchQuery && (
             <button
