@@ -162,18 +162,18 @@ export default function LandingPage() {
   const activeDish = dishes[selectedDemoDish];
 
   return (
-    <div className="min-h-screen bg-[#F0F2EF] text-[#5C5346] selection:bg-[#E3E0DE] selection:text-[#5C5346] font-sans">
+    <div className="min-h-screen bg-[#F0F2EF] text-[#5C5346] selection:bg-[#E3E0DE] selection:text-[#5C5346] font-sans w-full max-w-full overflow-x-hidden">
       {/* --- Sticky Navigation Bar --- */}
       <header className="sticky top-0 z-50 w-full border-b border-[#E3E0DE] backdrop-blur-md bg-[#F0F2EF]/90">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 h-18 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 h-16 sm:h-18 flex items-center justify-between">
           {/* Brand Logo */}
-          <Link href="/" className="flex items-center gap-2.5 sm:gap-3.5 group shrink-0">
-            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#8C6057] to-[#70483F] border border-[#8C6057]/40 flex items-center justify-center text-white shadow-md shadow-[#8C6057]/20 group-hover:scale-105 group-hover:rotate-[-2deg] transition-all duration-300">
-              <ChefHat className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.3] text-white" />
+          <Link href="/" className="flex items-center gap-2 sm:gap-3.5 group shrink-0">
+            <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#8C6057] to-[#70483F] border border-[#8C6057]/40 flex items-center justify-center text-white shadow-md shadow-[#8C6057]/20 group-hover:scale-105 group-hover:rotate-[-2deg] transition-all duration-300">
+              <ChefHat className="w-4 h-4 sm:w-6 sm:h-6 stroke-[2.3] text-white" />
             </div>
             <div className="flex flex-col">
               <div className="flex items-center gap-1.5 sm:gap-2 leading-none">
-                <span className="text-xl sm:text-2xl md:text-[28px] font-black tracking-tight text-[#5C5346] flex items-center">
+                <span className="text-lg sm:text-2xl md:text-[28px] font-black tracking-tight text-[#5C5346] flex items-center">
                   Food<span className="text-[#8C6057]">ipy</span>
                   <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#8C6057] ml-0.5 inline-block"></span>
                 </span>
@@ -181,7 +181,7 @@ export default function LandingPage() {
                   Visual Dining
                 </span>
               </div>
-              <span className="text-[9px] sm:text-[10px] text-[#7E7465] tracking-[0.14em] uppercase block font-bold mt-0.5 sm:mt-1">
+              <span className="text-[8px] sm:text-[10px] text-[#7E7465] tracking-[0.14em] uppercase block font-bold mt-0.5 sm:mt-1">
                 Visual Dining Platform
               </span>
             </div>
@@ -220,7 +220,7 @@ export default function LandingPage() {
       </header>
 
       {/* --- HERO SECTION WITH ZOMATO PARALLAX DEPTH --- */}
-      <section className="relative pt-16 pb-20 md:pt-20 md:pb-28 px-5 sm:px-8 max-w-7xl mx-auto overflow-visible">
+      <section className="relative pt-12 pb-16 md:pt-20 md:pb-28 px-4 sm:px-8 max-w-7xl mx-auto overflow-hidden">
         
         {/* Parallax Layer 1: Ambient Culinary Glow Layers */}
         <div
@@ -248,19 +248,19 @@ export default function LandingPage() {
           
           {/* Left Hero Content */}
           <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-[#E3E0DE] text-[#5C5346] text-xs font-semibold shadow-xs">
-              <Sparkles className="w-3.5 h-3.5 text-[#8C6057]" />
-              <span>Zero App Downloads &bull; Direct Mobile Web Experience</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#E3E0DE] text-[#5C5346] text-[11px] sm:text-xs font-semibold shadow-xs max-w-full">
+              <Sparkles className="w-3.5 h-3.5 text-[#8C6057] shrink-0" />
+              <span className="truncate">Zero App Downloads &bull; Direct Mobile Web Experience</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold text-[#5C5346] tracking-tight leading-[1.12]">
+            <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold text-[#5C5346] tracking-tight leading-[1.14] break-words">
               Visual Gastronomy Menus <br className="hidden sm:inline" />
               <span className="text-[#8C6057] font-serif italic">
                 &amp; Chef Preparation Reels
               </span>
             </h1>
 
-            <p className="text-base sm:text-lg text-[#7E7465] leading-relaxed max-w-2xl mx-auto lg:mx-0 font-normal">
+            <p className="text-sm sm:text-lg text-[#7E7465] leading-relaxed max-w-2xl mx-auto lg:mx-0 font-normal">
               Foodipy replaces static cards and PDF QR codes with 
               <strong className="text-[#5C5346] font-semibold"> appetizing food photography</strong>, embedded <strong className="text-[#5C5346] font-semibold">Instagram preparation reels</strong>, 
               and direct-to-kitchen ordering. Boost your average check size by <strong className="text-[#8C6057] font-bold">+23%</strong> while 
@@ -268,10 +268,10 @@ export default function LandingPage() {
             </p>
 
             {/* Hero CTA Button Row */}
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 pt-2">
               <button
                 onClick={() => setIsSystemDemoOpen(true)}
-                className="px-6 py-3 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white font-bold text-xs transition-all flex items-center gap-2.5 shadow-xs cute-shadow-glow group cursor-pointer"
+                className="px-6 py-3.5 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white font-bold text-xs transition-all flex items-center justify-center gap-2.5 shadow-xs cute-shadow-glow group cursor-pointer"
               >
                 <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center group-hover:scale-110 transition-transform">
                   <Play className="w-2.5 h-2.5 fill-white text-white ml-0.5" />
@@ -281,7 +281,7 @@ export default function LandingPage() {
 
               <a
                 href="#roi-calculator"
-                className="px-6 py-3 rounded-xl bg-white hover:bg-[#F0F2EF] border border-[#E3E0DE] text-[#5C5346] text-xs font-bold transition-colors flex items-center gap-2 shadow-xs"
+                className="px-6 py-3.5 rounded-xl bg-white hover:bg-[#F0F2EF] border border-[#E3E0DE] text-[#5C5346] text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-xs"
               >
                 <TrendingUp className="w-4 h-4 text-[#8C6057]" />
                 <span>Calculate Revenue Lift</span>
@@ -289,18 +289,18 @@ export default function LandingPage() {
             </div>
 
             {/* Proof Metric Stats */}
-            <div className="grid grid-cols-3 gap-4 pt-6 border-t border-[#E3E0DE] max-w-lg mx-auto lg:mx-0">
+            <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-6 border-t border-[#E3E0DE] max-w-lg mx-auto lg:mx-0">
               <div className="text-center lg:text-left">
-                <div className="text-2xl sm:text-3xl font-extrabold text-[#8C6057]">+23%</div>
-                <div className="text-xs text-[#7E7465] font-medium mt-0.5">Average Order Value</div>
+                <div className="text-xl sm:text-3xl font-extrabold text-[#8C6057]">+23%</div>
+                <div className="text-[10px] sm:text-xs text-[#7E7465] font-medium mt-0.5">Average Order Value</div>
               </div>
               <div className="text-center lg:text-left">
-                <div className="text-2xl sm:text-3xl font-extrabold text-[#5C5346]">0s</div>
-                <div className="text-xs text-[#7E7465] font-medium mt-0.5">Waiter Order Taking Lag</div>
+                <div className="text-xl sm:text-3xl font-extrabold text-[#5C5346]">0s</div>
+                <div className="text-[10px] sm:text-xs text-[#7E7465] font-medium mt-0.5">Waiter Order Taking Lag</div>
               </div>
               <div className="text-center lg:text-left">
-                <div className="text-2xl sm:text-3xl font-extrabold text-[#2F4F2F]">100%</div>
-                <div className="text-xs text-[#7E7465] font-medium mt-0.5">No App Install Needed</div>
+                <div className="text-xl sm:text-3xl font-extrabold text-[#2F4F2F]">100%</div>
+                <div className="text-[10px] sm:text-xs text-[#7E7465] font-medium mt-0.5">No App Install Needed</div>
               </div>
             </div>
           </div>
@@ -609,18 +609,18 @@ export default function LandingPage() {
       </section>
 
       {/* --- SECTION 1: WHAT WE ARE DOING --- */}
-      <section id="what-we-do" className="py-20 border-t border-[#E3E0DE] bg-[#EAECE8] relative">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8">
+      <section id="what-we-do" className="py-16 md:py-20 border-t border-[#E3E0DE] bg-[#EAECE8] relative w-full max-w-full overflow-hidden">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8">
           
-          <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
+          <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16 space-y-3">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-[#E3E0DE] text-[#5C5346] text-xs font-semibold shadow-xs">
               <span>What We Are Doing</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-[#5C5346] tracking-tight">
+            <h2 className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-[#5C5346] tracking-tight">
               Reinventing In-Cafe Dining from <br className="hidden sm:inline" />
               <span className="text-[#8C6057] font-serif italic">First Glance to Last Bite</span>
             </h2>
-            <p className="text-sm sm:text-base text-[#7E7465] leading-relaxed font-normal">
+            <p className="text-xs sm:text-base text-[#7E7465] leading-relaxed font-normal">
               We empower modern cafe owners to bridge the visual storytelling of social media with 
               instant table ordering, eliminating friction and transforming dining into an unforgettable visual journey.
             </p>
@@ -697,25 +697,29 @@ export default function LandingPage() {
       </section>
 
       {/* --- SECTION 2: HOW WE DIFFERENTIATE (WHY FOODIPY) --- */}
-      <section id="differentiators" className="py-20 max-w-7xl mx-auto px-5 sm:px-8">
+      <section id="differentiators" className="py-16 md:py-20 max-w-7xl mx-auto px-4 sm:px-8 w-full max-w-full overflow-hidden">
         
-        <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
+        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16 space-y-3">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-[#E3E0DE] text-[#5C5346] text-xs font-semibold shadow-xs">
             <span>How We Differentiate</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-[#5C5346] tracking-tight">
+          <h2 className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-[#5C5346] tracking-tight">
             How We Stand Out Against <br className="hidden sm:inline" />
             <span className="text-[#8C6057] font-serif italic">Traditional Alternatives</span>
           </h2>
-          <p className="text-sm sm:text-base text-[#7E7465] leading-relaxed font-normal">
+          <p className="text-xs sm:text-base text-[#7E7465] leading-relaxed font-normal">
             Paper menus get ruined, PDF QR codes frustrate guests with pinch-to-zoom, and food delivery apps take 30% commission. 
             Foodipy is built ground-up for in-house cafe dining.
           </p>
         </div>
 
         {/* Feature Comparison Table */}
-        <div className="rounded-2xl border border-[#E3E0DE] bg-white overflow-hidden shadow-xs">
-          <div className="overflow-x-auto">
+        <div className="w-full max-w-full rounded-2xl border border-[#E3E0DE] bg-white overflow-hidden shadow-xs">
+          <div className="sm:hidden px-4 py-2.5 bg-[#F0F2EF] border-b border-[#E3E0DE] text-[11px] text-[#7E7465] flex items-center justify-between font-semibold">
+            <span>👈 Swipe to compare capabilities</span>
+            <span>5 channels &rarr;</span>
+          </div>
+          <div className="w-full max-w-full overflow-x-auto overscroll-x-contain">
             <table className="w-full text-left border-collapse min-w-[640px]">
               <thead>
                 <tr className="border-b border-[#E3E0DE] bg-[#F0F2EF] text-xs font-bold text-[#5C5346] uppercase tracking-wider">
@@ -793,15 +797,15 @@ export default function LandingPage() {
       </section>
 
       {/* --- SECTION 3: INTERACTIVE ROI CALCULATOR --- */}
-      <section id="roi-calculator" className="py-20 border-t border-[#E3E0DE] bg-[#EAECE8] relative">
-        <div className="max-w-5xl mx-auto px-5 sm:px-8">
+      <section id="roi-calculator" className="py-16 md:py-20 border-t border-[#E3E0DE] bg-[#EAECE8] relative w-full max-w-full overflow-hidden">
+        <div className="max-w-5xl mx-auto px-4 sm:px-8">
           
-          <div className="text-center max-w-2xl mx-auto mb-12 space-y-2">
+          <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12 space-y-2">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-[#E3E0DE] text-[#5C5346] text-xs font-semibold shadow-xs">
               <DollarSign className="w-3.5 h-3.5 text-[#8C6057]" />
               <span>Interactive ROI Simulator</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-[#5C5346] tracking-tight">
+            <h2 className="text-2xl sm:text-4xl font-extrabold text-[#5C5346] tracking-tight">
               See How Much Extra Revenue <br className="hidden sm:inline" />
               <span className="text-[#8C6057] font-serif italic">Your Cafe Can Generate</span>
             </h2>
@@ -810,7 +814,7 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl p-6 sm:p-8 bg-white border border-[#E3E0DE] shadow-xs">
+          <div className="rounded-2xl p-4 sm:p-8 bg-white border border-[#E3E0DE] shadow-xs">
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
               
@@ -903,12 +907,12 @@ export default function LandingPage() {
       </section>
 
       {/* --- SECTION 4: FREQUENTLY ASKED QUESTIONS --- */}
-      <section id="faq" className="py-20 max-w-4xl mx-auto px-5 sm:px-8">
-        <div className="text-center mb-12 space-y-2">
+      <section id="faq" className="py-16 md:py-20 max-w-4xl mx-auto px-4 sm:px-8 w-full max-w-full overflow-hidden">
+        <div className="text-center mb-10 sm:mb-12 space-y-2">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-[#E3E0DE] text-[#5C5346] text-xs font-semibold shadow-xs">
             <span>Got Questions?</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-[#5C5346] tracking-tight">
+          <h2 className="text-2xl sm:text-4xl font-extrabold text-[#5C5346] tracking-tight">
             Frequently Asked Questions
           </h2>
         </div>
@@ -965,13 +969,13 @@ export default function LandingPage() {
       </section>
 
       {/* --- SECTION 5: FINAL CALL TO ACTION --- */}
-      <section className="py-20 border-t border-[#5C5346] bg-[#5C5346] text-white text-center px-5 sm:px-8">
+      <section className="py-16 md:py-20 border-t border-[#5C5346] bg-[#5C5346] text-white text-center px-4 sm:px-8 w-full max-w-full overflow-hidden">
         <div className="max-w-2xl mx-auto space-y-5">
           <div className="w-12 h-12 rounded-2xl bg-[#4B4337] border border-[#7E7465]/40 flex items-center justify-center text-[#D9EAD6] mx-auto shadow-md">
             <ChefHat className="w-6 h-6" />
           </div>
 
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+          <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
             Ready to Upgrade Your Cafe to <br />
             <span className="text-[#D9EAD6] font-serif italic">Next-Generation Visual Dining?</span>
           </h2>
@@ -994,8 +998,8 @@ export default function LandingPage() {
       </section>
 
       {/* --- FOOTER --- */}
-      <footer className="border-t border-[#5C5346] py-8 text-center text-xs text-[#D4D0CD] bg-[#4B4337]">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <footer className="border-t border-[#5C5346] py-8 text-center text-xs text-[#D4D0CD] bg-[#4B4337] w-full max-w-full overflow-hidden">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-[#5C5346] border border-[#7E7465]/40 flex items-center justify-center text-[#D9EAD6] shadow-sm">
               <ChefHat className="w-5 h-5 stroke-[2.2]" />

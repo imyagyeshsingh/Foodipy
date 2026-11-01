@@ -2,7 +2,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 
 from services.api.app.db.session import AsyncSessionLocal, get_db
 from services.api.app.models.menu import (
@@ -220,7 +220,7 @@ async def get_table_public_context(
     async with AsyncSessionLocal() as db:
         query = (
             select(RestaurantTable)
-            .options(selectinload(RestaurantTable.restaurant))
+            .options(joinedload(RestaurantTable.restaurant))
             .where(RestaurantTable.qr_token == qr_token)
         )
         result = await db.execute(query)
@@ -471,6 +471,7 @@ async def submit_public_order(
         changed_by_actor=f"DINER_TABLE_{table.table_number}",
         db=db,
     )
+    order.table = table
     from services.api.app.websocket.manager import ws_manager
 
     order_response = format_order_to_response(order)

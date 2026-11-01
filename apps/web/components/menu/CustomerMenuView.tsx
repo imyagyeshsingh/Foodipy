@@ -540,6 +540,17 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
           if (menu.categories.length > 0) {
             setActiveCategoryId((cur) => cur || menu.categories[0].id);
           }
+          // Fetch existing reviews/ratings for items
+          const itemIds = menu.categories.flatMap((cat: any) => cat.items.map((it: any) => it.id));
+          itemIds.forEach((id: string) => {
+            api.getMenuItemFeedback(id)
+              .then((agg) => {
+                if (agg && agg.review_count > 0) {
+                  setFeedbackMap((prev) => ({ ...prev, [id]: agg }));
+                }
+              })
+              .catch(() => {});
+          });
         } catch (err: any) {
           if (!tableContext) {
             setError(err?.message || "Invalid or inactive QR code");

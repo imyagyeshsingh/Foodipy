@@ -88,7 +88,7 @@ async def create_staff_order(
     db: AsyncSession = Depends(get_db),
 ):
     """Staff order entry for table-side waiter or front counter ordering."""
-    # Optional table validation
+    table_obj = None
     if payload.table_id:
         tbl_check = await db.execute(
             select(RestaurantTable).where(
@@ -96,7 +96,8 @@ async def create_staff_order(
                 RestaurantTable.restaurant_id == tenant.restaurant_id,
             )
         )
-        if not tbl_check.scalar_one_or_none():
+        table_obj = tbl_check.scalar_one_or_none()
+        if not table_obj:
             raise HTTPException(status_code=400, detail="Invalid table for this restaurant")
 
     order = await create_order_atomic(
@@ -112,6 +113,8 @@ async def create_staff_order(
         changed_by_actor=f"STAFF_{tenant.user_id}",
         db=db,
     )
+    if table_obj:
+        order.table = table_obj
     response = format_order_response(order)
     # Broadcast to restaurant kitchen room
     await ws_manager.broadcast_to_restaurant(

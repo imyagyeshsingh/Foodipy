@@ -1,26 +1,16 @@
 export function getApiBaseUrl(): string {
-  if (process.env.NEXT_PUBLIC_API_URL) {
-    return process.env.NEXT_PUBLIC_API_URL.replace(/\/+$/, "");
-  }
-  if (typeof window !== "undefined") {
-    // Local dev: if running on localhost or IP, hit port 8001
-    return `http://${window.location.hostname}:8001`;
-  }
-  return "http://localhost:8001";
+  let url = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8001";
+  url = url.replace("localhost:8001", "127.0.0.1:8001").replace(/\/+$/, "");
+  return url;
 }
 
 export function getWsBaseUrl(): string {
-  if (process.env.NEXT_PUBLIC_WS_URL) {
-    return process.env.NEXT_PUBLIC_WS_URL.replace(/\/+$/, "");
-  }
-  if (process.env.NEXT_PUBLIC_API_URL) {
-    return process.env.NEXT_PUBLIC_API_URL.replace(/^http/, "ws").replace(/\/+$/, "");
-  }
-  if (typeof window !== "undefined") {
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    return `${protocol}//${window.location.hostname}:8001`;
-  }
-  return "ws://127.0.0.1:8001";
+  let url =
+    process.env.NEXT_PUBLIC_WS_URL ||
+    process.env.NEXT_PUBLIC_API_URL?.replace(/^http/, "ws") ||
+    "ws://127.0.0.1:8001";
+  url = url.replace("localhost:8001", "127.0.0.1:8001").replace(/\/+$/, "");
+  return url;
 }
 
 export class ApiError extends Error {
@@ -74,7 +64,7 @@ export async function fetchApi<T>(
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 30000);
+  const timeoutId = setTimeout(() => controller.abort(), 120000);
 
   let response: Response;
   try {

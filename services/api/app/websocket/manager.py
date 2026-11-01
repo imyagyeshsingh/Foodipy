@@ -1,3 +1,4 @@
+import asyncio
 import json
 import uuid
 from datetime import datetime, timezone
@@ -82,7 +83,7 @@ class ConnectionManager:
             dead_connections = set()
             for connection in list(self.menu_channels[restaurant_id]):
                 try:
-                    await connection.send_json(serialized)
+                    await asyncio.wait_for(connection.send_json(serialized), timeout=2.0)
                 except Exception as err:
                     logger.debug(f"Failed to send to menu connection, dropping: {err}")
                     dead_connections.add(connection)
@@ -102,7 +103,7 @@ class ConnectionManager:
             dead_connections = set()
             for connection in list(self.restaurant_channels[restaurant_id]):
                 try:
-                    await connection.send_json(serialized)
+                    await asyncio.wait_for(connection.send_json(serialized), timeout=2.0)
                 except Exception as err:
                     logger.debug(f"Failed to send to restaurant connection, dropping: {err}")
                     dead_connections.add(connection)
@@ -140,7 +141,7 @@ class ConnectionManager:
             dead_connections = set()
             for connection in list(self.order_channels[order_token]):
                 try:
-                    await connection.send_json(serialized)
+                    await asyncio.wait_for(connection.send_json(serialized), timeout=2.0)
                 except Exception as err:
                     logger.debug(f"Failed to send to order connection, dropping: {err}")
                     dead_connections.add(connection)

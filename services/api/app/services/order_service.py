@@ -242,7 +242,39 @@ async def create_order_atomic(
     order_code = await generate_next_order_code(restaurant_id, db)
     public_order_token = generate_public_order_token()
 
+    order_id = uuid.uuid4()
+    now_utc = datetime.now(timezone.utc)
+    # 3. Build Line Item Snapshots and Status History
+    created_items = []
+    for item_data in processed_items:
+        oi = OrderItem(
+            id=uuid.uuid4(),
+            order_id=order_id,
+            menu_item_id=item_data["menu_item_id"],
+            item_name_snapshot=item_data["item_name_snapshot"],
+            unit_price_snapshot_minor=item_data["unit_price_snapshot_minor"],
+            quantity=item_data["quantity"],
+            options_snapshot=item_data["options_snapshot"],
+            line_total_minor=item_data["line_total_minor"],
+            special_instructions=item_data["special_instructions"],
+            created_at=now_utc,
+            updated_at=now_utc,
+        )
+        created_items.append(oi)
+
+    # 4. Initial Status History Entry
+    hist = OrderStatusHistory(
+        id=uuid.uuid4(),
+        order_id=order_id,
+        prior_status=None,
+        new_status=OrderStatus.NEW.value,
+        changed_by=changed_by_actor,
+        reason="Order received by system",
+        timestamp=now_utc,
+    )
+
     order = Order(
+        id=order_id,
         restaurant_id=restaurant_id,
         table_id=table_id,
         order_code=order_code,
@@ -258,47 +290,13 @@ async def create_order_atomic(
         special_instructions=special_instructions,
         customer_name=customer_name,
         customer_phone=customer_phone,
+        created_at=now_utc,
+        updated_at=now_utc,
+        items=created_items,
+        status_history=[hist],
+        payments=[],
     )
     db.add(order)
-    await db.flush()
-
-    # 3. Add Line Item Snapshots
-    for item_data in processed_items:
-        db.add(
-            OrderItem(
-                order_id=order.id,
-                menu_item_id=item_data["menu_item_id"],
-                item_name_snapshot=item_data["item_name_snapshot"],
-                unit_price_snapshot_minor=item_data["unit_price_snapshot_minor"],
-                quantity=item_data["quantity"],
-                options_snapshot=item_data["options_snapshot"],
-                line_total_minor=item_data["line_total_minor"],
-                special_instructions=item_data["special_instructions"],
-            )
-        )
-
-    # 4. Add Initial Status History Entry
-    db.add(
-        OrderStatusHistory(
-            order_id=order.id,
-            prior_status=None,
-            new_status=OrderStatus.NEW.value,
-            changed_by=changed_by_actor,
-            reason="Order received by system",
-        )
-    )
 
     await db.commit()
-
-    # 5. Reload with full relations
-    reloaded = await db.execute(
-        select(Order)
-        .options(
-            selectinload(Order.items),
-            selectinload(Order.status_history),
-            selectinload(Order.table),
-            selectinload(Order.payments),
-        )
-        .where(Order.id == order.id)
-    )
-    return reloaded.scalar_one()
+    return order

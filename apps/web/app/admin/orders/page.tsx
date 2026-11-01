@@ -581,6 +581,7 @@ export default function AdminOrdersPage() {
               return (
                 <div
                   key={ord.id}
+                  data-order-code={ord.order_code}
                   className={`rounded-2xl border transition-all p-4 flex flex-col justify-between bg-white shadow-xs ${
                     isNew
                       ? "border-blue-300 ring-2 ring-blue-100"

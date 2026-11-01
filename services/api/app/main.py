@@ -1,5 +1,19 @@
 import os
 import sys
+import socket
+
+# Resilient DNS fallback for Neon serverless pooler
+_orig_getaddrinfo = socket.getaddrinfo
+
+def _neon_dns_fallback(host, port, family=0, type=0, proto=0, flags=0):
+    try:
+        return _orig_getaddrinfo(host, port, family, type, proto, flags)
+    except Exception:
+        if host and "neon.tech" in host:
+            return _orig_getaddrinfo("18.189.49.143", port, family, type, proto, flags)
+        raise
+
+socket.getaddrinfo = _neon_dns_fallback
 
 # Ensure root directory is on sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../..")))

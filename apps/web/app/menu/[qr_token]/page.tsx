@@ -16,7 +16,7 @@ async function getTableContextServer(qrToken: string): Promise<TablePublicContex
   try {
     const base = getBaseApiUrl();
     const res = await fetch(`${base}/api/v1/public/tables/${qrToken}/context`, {
-      next: { revalidate: 60 },
+      cache: "no-store",
     });
     if (!res.ok) return null;
     return await res.json();
