@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     # Security
     SECRET_KEY: str = "temporary-development-secret-key-32-chars-minimum"
     SUPER_ADMIN_KEY: str = "FOODIPY_SUPER_ADMIN_2026"
+    ALLOW_PUBLIC_REGISTRATION: bool = True
     ALLOWED_ORIGINS: Union[str, List[str]] = [
         "http://localhost:3000",
         "http://127.0.0.1:3000",
