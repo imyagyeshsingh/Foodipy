@@ -1,6 +1,7 @@
+import time
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +19,12 @@ from services.api.app.schemas.feedback import (
 )
 from services.api.app.websocket.manager import ws_manager
 
+_FEEDBACK_CACHE: Dict[uuid.UUID, Tuple[float, ItemAggregateFeedbackResponse]] = {}
+_FEEDBACK_CACHE_TTL = 60.0  # 60s in-memory cache to prevent N+1 query storms
+
+def invalidate_item_feedback_cache(menu_item_id: uuid.UUID):
+    _FEEDBACK_CACHE.pop(menu_item_id, None)
+
 
 async def get_item_aggregate_feedback(
     db: AsyncSession,
@@ -26,7 +33,14 @@ async def get_item_aggregate_feedback(
 ) -> ItemAggregateFeedbackResponse:
     """
     Compute real-time aggregate rating and emoji reaction tallies for a menu item.
+    Cached in-memory to prevent N+1 remote query stampedes.
     """
+    now = time.time()
+    if not restaurant_id and menu_item_id in _FEEDBACK_CACHE:
+        cached_time, cached_res = _FEEDBACK_CACHE[menu_item_id]
+        if now - cached_time < _FEEDBACK_CACHE_TTL:
+            return cached_res
+
     # 1. Rating Aggregates
     reviews_query = select(ItemReview).where(ItemReview.menu_item_id == menu_item_id)
     if restaurant_id:
@@ -72,7 +86,7 @@ async def get_item_aggregate_feedback(
         if not r.is_flagged
     ][:10]
 
-    return ItemAggregateFeedbackResponse(
+    res = ItemAggregateFeedbackResponse(
         menu_item_id=menu_item_id,
         average_rating=avg_rating,
         review_count=total_reviews,
@@ -80,6 +94,9 @@ async def get_item_aggregate_feedback(
         reaction_counts=reaction_counts,
         recent_reviews=recent_reviews,
     )
+    if not restaurant_id:
+        _FEEDBACK_CACHE[menu_item_id] = (now, res)
+    return res
 
 
 async def submit_or_update_review(
@@ -154,6 +171,7 @@ async def submit_or_update_review(
 
     await db.commit()
     await db.refresh(review)
+    invalidate_item_feedback_cache(target_item.menu_item_id)
 
     # 5. Compute new aggregates
     aggregate = await get_item_aggregate_feedback(
@@ -373,6 +391,7 @@ async def flag_review(
     review.updated_at = datetime.now(timezone.utc)
     await db.commit()
     await db.refresh(review)
+    invalidate_item_feedback_cache(target_item.menu_item_id)
 
     # Re-broadcast updated aggregates to refresh public review displays
     aggregate = await get_item_aggregate_feedback(

@@ -159,12 +159,13 @@ async function runWalkthrough() {
     // ==========================================
     console.log('📍 Scene 1: Navigating to Admin Login...');
     await page.goto('http://localhost:3000/login', { waitUntil: 'domcontentloaded' });
-    await page.locator('input[placeholder="Enter cafe identifier"]').waitFor({ timeout: 10000 });
+    const slugInputSelector = 'input[placeholder*="finix"], input[placeholder="Enter cafe identifier"]';
+    await page.locator(slugInputSelector).first().waitFor({ timeout: 15000 });
     await installMouseHelper(page);
     await showStepOverlay(page, 1, 'Admin Portal Login', 'Authenticating with Finix Cafe credentials (slug: finix, PIN: f1234)');
     await sleep(1500);
 
-    await typeSmooth(page, 'input[placeholder="Enter cafe identifier"]', 'finix', 45);
+    await typeSmooth(page, slugInputSelector, 'finix', 45);
     await sleep(300);
     await typeSmooth(page, 'input[placeholder="Enter 4-digit PIN"]', 'f1234', 45);
     await sleep(400);

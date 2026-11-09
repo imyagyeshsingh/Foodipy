@@ -343,13 +343,13 @@ export default function LandingPage() {
           <div className="lg:col-span-7 space-y-6 text-center lg:text-left min-w-0">
             
             {/* Pill Badge */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#E3E0DE] text-[#5C5346] text-xs font-semibold shadow-xs max-w-full">
+            <div className="inline-flex items-center gap-2 px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-white border border-[#E3E0DE] text-[#5C5346] text-xs font-semibold shadow-xs max-w-full">
               <Sparkles className="w-3.5 h-3.5 text-[#8C6057] shrink-0" />
-              <span className="truncate">Visual Dining Experience Platform for Modern Cafes</span>
+              <span className="text-[11px] sm:text-xs font-semibold">Visual Dining Platform for Modern Cafes</span>
             </div>
 
             {/* Main Headline */}
-            <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold text-[#5C5346] tracking-tight leading-[1.15] break-words">
+            <h1 className="text-2xl xs:text-3xl sm:text-5xl md:text-6xl font-extrabold text-[#5C5346] tracking-tight leading-[1.18] break-words">
               Turn Every Table Into a <br className="hidden sm:inline" />
               <span className="text-[#8C6057] font-serif italic">
                 Digital Dining Experience.
@@ -882,12 +882,64 @@ export default function LandingPage() {
             </p>
           </div>
 
-          {/* Comparison Matrix Table */}
-          <div className="w-full max-w-full rounded-2xl border border-[#E3E0DE] bg-white overflow-hidden shadow-xs">
-            <div className="sm:hidden px-4 py-2.5 bg-[#F0F2EF] border-b border-[#E3E0DE] text-[11px] text-[#7E7465] flex items-center justify-between font-semibold">
-              <span>👈 Swipe to compare capabilities</span>
-              <span>4 channels &rarr;</span>
-            </div>
+          {/* Mobile Comparison Cards (sm:hidden) */}
+          <div className="sm:hidden space-y-3">
+            {[
+              {
+                feature: "High-Resolution Dish Photography",
+                traditional: "None / costly static printing",
+                foodipy: "Crisp HD Plating & Portion Visuals",
+              },
+              {
+                feature: "Chef Preparation Videos & Reels",
+                traditional: "Impossible on paper or static PDF",
+                foodipy: "Embedded Instagram & YouTube Shorts",
+              },
+              {
+                feature: "Customer Table Ordering",
+                traditional: "Wait for waiter to bring notepad",
+                foodipy: "Direct 1-Tap Browser Table Dispatch",
+              },
+              {
+                feature: "Real-Time Kitchen Display (KDS)",
+                traditional: "Manual handwriting notepad tickets",
+                foodipy: "Sub-15ms Live KDS + Audio Chimes",
+              },
+              {
+                feature: "Live Verified Dish Reviews",
+                traditional: "No instant table feedback loop",
+                foodipy: "Verified Table Order Ratings (★ 5.0)",
+              },
+              {
+                feature: "Instant Dish Availability / 86ing",
+                traditional: "Requires verbal table apologies",
+                foodipy: "1-Click Sold-Out Availability Toggle",
+              },
+            ].map((item, idx) => (
+              <div key={idx} className="p-4 rounded-2xl bg-white border border-[#E3E0DE] space-y-2.5 shadow-xs">
+                <div className="font-bold text-xs text-[#5C5346]">{item.feature}</div>
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div className="p-2.5 rounded-xl bg-[#F0F2EF] border border-[#E3E0DE] text-[#7E7465]">
+                    <span className="block text-[9px] font-bold uppercase text-[#A8A196] mb-1">Traditional</span>
+                    <div className="flex items-start gap-1">
+                      <X className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
+                      <span>{item.traditional}</span>
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-[#D9EAD6]/40 border border-[#C5DEC1] text-[#2F4F2F] font-semibold">
+                    <span className="block text-[9px] font-bold uppercase text-[#3D5A38] mb-1">Foodipy</span>
+                    <div className="flex items-start gap-1">
+                      <Check className="w-3.5 h-3.5 text-[#2F4F2F] shrink-0 mt-0.5" />
+                      <span>{item.foodipy}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Comparison Matrix Table (hidden sm:block) */}
+          <div className="hidden sm:block w-full max-w-full rounded-2xl border border-[#E3E0DE] bg-white overflow-hidden shadow-xs">
             <div className="w-full max-w-full overflow-x-auto overscroll-x-contain">
               <table className="w-full text-left border-collapse min-w-[620px]">
                 <thead>

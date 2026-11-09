@@ -540,17 +540,24 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
           if (menu.categories.length > 0) {
             setActiveCategoryId((cur) => cur || menu.categories[0].id);
           }
-          // Fetch existing reviews/ratings for items
+          // Fetch existing reviews/ratings for items in controlled concurrency batches
           const itemIds = menu.categories.flatMap((cat: any) => cat.items.map((it: any) => it.id));
-          itemIds.forEach((id: string) => {
-            api.getMenuItemFeedback(id)
-              .then((agg) => {
-                if (agg && agg.review_count > 0) {
-                  setFeedbackMap((prev) => ({ ...prev, [id]: agg }));
-                }
-              })
-              .catch(() => {});
-          });
+          const chunkSize = 6;
+          for (let i = 0; i < itemIds.length; i += chunkSize) {
+            const chunk = itemIds.slice(i, i + chunkSize);
+            await Promise.all(
+              chunk.map((id: string) =>
+                api
+                  .getMenuItemFeedback(id)
+                  .then((agg) => {
+                    if (agg && agg.review_count > 0) {
+                      setFeedbackMap((prev) => ({ ...prev, [id]: agg }));
+                    }
+                  })
+                  .catch(() => {})
+              )
+            );
+          }
         } catch (err: any) {
           if (!tableContext) {
             setError(err?.message || "Invalid or inactive QR code");
