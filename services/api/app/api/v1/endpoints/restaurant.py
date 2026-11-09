@@ -198,8 +198,7 @@ async def cafe_register(
     Register a new cafe with a custom secret PIN / Key.
     Restricted to platform super-administrators via configuration-based key with constant-time verification.
     """
-    allow_public = getattr(settings, "ALLOW_PUBLIC_REGISTRATION", True)
-    if not allow_public and not verify_super_admin_key(x_admin_key):
+    if not verify_super_admin_key(x_admin_key):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Public self-onboarding is disabled. Only platform administrators can register new cafes.",
@@ -213,19 +212,6 @@ async def cafe_register(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cafe name and identifier (slug) are required",
-        )
-
-    import re
-    if not re.match(r"^[a-z0-9-]+$", clean_slug) or len(clean_slug) < 3:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cafe identifier (slug) must be at least 3 characters and contain only lowercase letters, numbers, and hyphens (e.g. 'my-bistro').",
-        )
-
-    if len(clean_pin) < 4:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Secret PIN must be at least 4 characters/digits.",
         )
 
     existing = await db.execute(select(Restaurant).where(Restaurant.slug == clean_slug))
@@ -255,16 +241,6 @@ async def cafe_register(
         is_active=True,
     )
     db.add(member)
-
-    # Auto-seed Table 1 for immediate live onboarding
-    table1 = RestaurantTable(
-        restaurant_id=restaurant.id,
-        table_number="Table 1",
-        qr_token=generate_qr_token(),
-        is_active=True,
-    )
-    db.add(table1)
-
     await db.commit()
     await db.refresh(restaurant)
 
