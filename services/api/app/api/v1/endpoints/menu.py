@@ -369,6 +369,17 @@ async def attach_asset(
     if not item_check.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Menu item not found")
 
+    # If attaching a new dish photo, clean up prior image assets so the new one is immediately primary
+    if payload.asset_type == AssetType.IMAGE:
+        old_assets = await db.execute(
+            select(MenuItemAsset).where(
+                MenuItemAsset.menu_item_id == item_id,
+                MenuItemAsset.asset_type == AssetType.IMAGE,
+            )
+        )
+        for old in old_assets.scalars().all():
+            await db.delete(old)
+
     asset = MenuItemAsset(
         restaurant_id=tenant.restaurant_id,
         menu_item_id=item_id,

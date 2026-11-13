@@ -34,27 +34,13 @@ import {
 } from "@/lib/api";
 import { InstagramIcon, YoutubeIcon } from "@/components/icons/SocialIcons";
 import { RestaurantSwitcher } from "@/components/RestaurantSwitcher";
+import { getDishFoodImage, SAMPLE_PHOTO_PRESETS } from "@/lib/dishImages";
 import dynamic from "next/dynamic";
 
 const PromoBannerManagerModal = dynamic(
   () => import("@/components/admin/PromoBannerManagerModal"),
   { ssr: false }
 );
-
-const SAMPLE_PHOTO_PRESETS = [
-  {
-    name: "Woodfired Truffle Pizza",
-    url: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=800&q=80",
-  },
-  {
-    name: "Alphonso Mango Smoothie",
-    url: "https://images.unsplash.com/photo-1546173159-315724a31696?w=800&q=80",
-  },
-  {
-    name: "Artisan Burger & Fries",
-    url: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800&q=80",
-  },
-];
 
 const SAMPLE_VIDEO_PRESETS = [
   {
@@ -974,6 +960,8 @@ export default function AdminMenuPage() {
                 const modelAsset = item.assets.find((a) => a.asset_type === "MODEL_3D");
                 const activeVideo = item.videos?.[0];
                 const formattedPrice = `${item.currency === "INR" ? "₹" : "$"}${(item.price_minor / 100).toFixed(2)}`;
+                const itemCategoryName = categories.find((c) => c.id === item.category_id)?.name;
+                const displayPhotoUrl = photoAsset?.provider_url || getDishFoodImage({ name: item.name }, itemCategoryName);
 
                 return (
                   <div
@@ -985,31 +973,51 @@ export default function AdminMenuPage() {
                     }`}
                   >
                     {/* Top Media Bar */}
-                    <div className="relative h-44 w-full bg-[#F0F2EF] overflow-hidden">
-                      {photoAsset ? (
-                        <img
-                          src={photoAsset.provider_url}
-                          alt={item.name}
-                          referrerPolicy="no-referrer"
-                          loading={index < 6 ? "eager" : "lazy"}
-                          decoding="async"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                          onError={(e) => {
-                            e.currentTarget.onerror = null;
-                            e.currentTarget.src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80";
-                          }}
-                        />
+                    <div
+                      className="relative h-44 w-full bg-[#F0F2EF] overflow-hidden group/thumb cursor-pointer"
+                      onClick={() => {
+                        setTargetItemForMedia(item);
+                        setIsMediaModalOpen(true);
+                      }}
+                      title="Tap to upload photo or attach reel"
+                    >
+                      <img
+                        src={displayPhotoUrl}
+                        alt={item.name}
+                        referrerPolicy="no-referrer"
+                        loading={index < 6 ? "eager" : "lazy"}
+                        decoding="async"
+                        className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform duration-500"
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src =
+                            "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=600&auto=format&fit=crop&q=80";
+                        }}
+                      />
+
+                      {/* Photo Status Pill */}
+                      {!photoAsset ? (
+                        <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-white text-[10px] font-semibold flex items-center gap-1 shadow-sm">
+                          <Sparkles className="w-2.5 h-2.5 text-amber-300" />
+                          <span>Auto Photo</span>
+                        </div>
                       ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center text-[#7E7465] bg-[#F0F2EF]">
-                        <ChefHat className="w-10 h-10 mb-2 text-[#A89F91]" />
-                        <span className="text-[10px] uppercase font-bold tracking-wider text-[#7E7465]">
-                          Culinary Special
+                        <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-emerald-700/80 backdrop-blur-xs text-white text-[10px] font-semibold flex items-center gap-1 shadow-sm">
+                          <Check className="w-2.5 h-2.5 text-white stroke-[3]" />
+                          <span>Custom Photo</span>
+                        </div>
+                      )}
+
+                      {/* Hover Overlay Prompt */}
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex flex-col items-center justify-center text-white gap-1 pointer-events-none">
+                        <Camera className="w-5 h-5 text-white" />
+                        <span className="text-[11px] font-bold">
+                          {photoAsset ? "Change Dish Photo" : "Upload Custom Photo"}
                         </span>
                       </div>
-                    )}
 
                     {/* Availability Badge */}
-                    <div className="absolute top-2.5 right-2.5">
+                    <div className="absolute top-2.5 right-2.5 z-10" onClick={(e) => e.stopPropagation()}>
                       <button
                         onClick={() => handleToggleAvailability(item)}
                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-all shadow-xs ${
@@ -1078,8 +1086,8 @@ export default function AdminMenuPage() {
                         }}
                         className="px-3 py-1.5 rounded-xl bg-[#F0F2EF] hover:bg-[#E3E0DE] text-xs font-semibold text-[#5C5346] flex items-center gap-1.5 transition-colors border border-[#E3E0DE]"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-[#8C6057]" />
-                        <span>Link Photo / Video</span>
+                        <Camera className="w-3.5 h-3.5 text-[#8C6057]" />
+                        <span>Upload / Link Media</span>
                       </button>
 
                       <button

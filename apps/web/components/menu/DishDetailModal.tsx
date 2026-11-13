@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { X, Clock, Play, Plus, Minus, Check, Sparkles, Star, Image as ImageIcon } from "lucide-react";
 import { api, PublicMenuItem, ItemAggregateFeedback } from "@/lib/api";
+import { getDishFoodImage } from "@/lib/dishImages";
 
 const SocialVideoPlayer = dynamic(() => import("@/components/menu/SocialVideoPlayer"), {
   ssr: false,
@@ -40,9 +41,7 @@ function RatingStarsDisplay({ rating, max = 5 }: { rating: number; max?: number 
 
 export default function DishDetailModal({ item, onClose, onAddToCart }: DishDetailModalProps) {
   // Always default to PHOTO first on mobile so diners immediately see the food!
-  const [activeTab, setActiveTab] = useState<"PHOTO" | "VIDEO">(
-    item?.image_url ? "PHOTO" : (item?.video ? "VIDEO" : "PHOTO")
-  );
+  const [activeTab, setActiveTab] = useState<"PHOTO" | "VIDEO">("PHOTO");
   const [quantity, setQuantity] = useState(1);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
     item?.variants?.find((v) => v.is_default)?.id || item?.variants?.[0]?.id || null
@@ -52,7 +51,7 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
 
   useEffect(() => {
     // Reset to photo view whenever a new dish is opened
-    setActiveTab(item?.image_url ? "PHOTO" : (item?.video ? "VIDEO" : "PHOTO"));
+    setActiveTab("PHOTO");
     setQuantity(1);
     setSelectedVariantId(
       item?.variants?.find((v) => v.is_default)?.id || item?.variants?.[0]?.id || null
@@ -101,7 +100,8 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
     onClose();
   };
 
-  const hasBothMedia = Boolean(item.image_url && item.video);
+  const displayImage = getDishFoodImage(item);
+  const fallbackImage = getDishFoodImage({ name: item.name });
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#433C32]/60 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
@@ -124,35 +124,31 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
         </div>
 
         {/* Media Presentation Tabs (Photos & Making Videos) */}
-        {hasBothMedia && (
+        {item.video && (
           <div className="px-4 sm:px-6 pt-2.5 pb-1.5 flex items-center gap-2 shrink-0 bg-[#F0F2EF]">
-            {item.image_url && (
-              <button
-                onClick={() => setActiveTab("PHOTO")}
-                className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
-                  activeTab === "PHOTO"
-                    ? "bg-[#8C6057] text-white shadow-sm"
-                    : "bg-white text-[#7E7465] hover:text-[#5C5346] border border-[#E3E0DE]"
-                }`}
-              >
-                <ImageIcon className="w-3.5 h-3.5" />
-                <span>📸 Photo</span>
-              </button>
-            )}
+            <button
+              onClick={() => setActiveTab("PHOTO")}
+              className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
+                activeTab === "PHOTO"
+                  ? "bg-[#8C6057] text-white shadow-sm"
+                  : "bg-white text-[#7E7465] hover:text-[#5C5346] border border-[#E3E0DE]"
+              }`}
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              <span>📸 Photo</span>
+            </button>
 
-            {item.video && (
-              <button
-                onClick={() => setActiveTab("VIDEO")}
-                className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
-                  activeTab === "VIDEO"
-                    ? "bg-[#8C6057] text-white shadow-sm"
-                    : "bg-white text-[#7E7465] hover:text-[#5C5346] border border-[#E3E0DE]"
-                }`}
-              >
-                <Play className="w-3.5 h-3.5" />
-                <span>🎬 Making Reel</span>
-              </button>
-            )}
+            <button
+              onClick={() => setActiveTab("VIDEO")}
+              className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
+                activeTab === "VIDEO"
+                  ? "bg-[#8C6057] text-white shadow-sm"
+                  : "bg-white text-[#7E7465] hover:text-[#5C5346] border border-[#E3E0DE]"
+              }`}
+            >
+              <Play className="w-3.5 h-3.5" />
+              <span>🎬 Making Reel</span>
+            </button>
           </div>
         )}
 
@@ -165,17 +161,17 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
               sourceUrl={item.video.source_url}
               dishName={item.name}
             />
-          ) : item.image_url ? (
+          ) : (
             <div className="relative w-full h-48 sm:h-64 rounded-2xl overflow-hidden bg-white border border-[#E3E0DE]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={item.image_url}
+                src={displayImage}
                 alt={item.name}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
                 onError={(e) => {
                   e.currentTarget.onerror = null;
-                  e.currentTarget.src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80";
+                  e.currentTarget.src = fallbackImage;
                 }}
               />
               {item.video && (
@@ -189,7 +185,7 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
                 </button>
               )}
             </div>
-          ) : null}
+          )}
         </div>
 
         {/* Scrollable Dish Details Content */}

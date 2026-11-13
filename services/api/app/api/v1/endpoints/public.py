@@ -96,10 +96,10 @@ async def build_public_menu_for_restaurant(restaurant: Restaurant, db: AsyncSess
             if not item.is_available:
                 continue
 
-            # Find photo & 3D model
+            # Find photo & 3D model (newest first)
             image_url = None
             model_3d_url = None
-            for asset in item.assets:
+            for asset in reversed(item.assets):
                 if asset.asset_type == AssetType.IMAGE and not image_url:
                     image_url = asset.provider_url
                 elif asset.asset_type == AssetType.MODEL_3D and not model_3d_url:

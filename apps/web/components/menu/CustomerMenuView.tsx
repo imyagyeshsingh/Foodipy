@@ -42,21 +42,10 @@ const FloatingKitchenPopup = dynamic(() => import("@/components/customer/Floatin
 import AutoPromoBanner from "@/components/menu/AutoPromoBanner";
 import { CartProvider, useCart } from "@/lib/cart";
 import { useWebSocket } from "@/lib/useWebSocket";
-
-const DEFAULT_CATEGORY_IMAGES: Record<string, string> = {
-  shake: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=300&auto=format&fit=crop&q=80",
-  smoothie: "https://images.unsplash.com/photo-1553530666-ba11a7da3888?w=300&auto=format&fit=crop&q=80",
-  pizza: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=300&auto=format&fit=crop&q=80",
-  burger: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=300&auto=format&fit=crop&q=80",
-  pasta: "https://images.unsplash.com/photo-1551183053-bf91a1d81141?w=300&auto=format&fit=crop&q=80",
-  dessert: "https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=300&auto=format&fit=crop&q=80",
-  starter: "https://images.unsplash.com/photo-1541529086526-db283c563270?w=300&auto=format&fit=crop&q=80",
-  salad: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=300&auto=format&fit=crop&q=80",
-  drink: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=300&auto=format&fit=crop&q=80",
-  beverage: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=300&auto=format&fit=crop&q=80",
-  coffee: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=300&auto=format&fit=crop&q=80",
-  default: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=300&auto=format&fit=crop&q=80",
-};
+import {
+  getDishFoodImage,
+  getCategoryFoodImage as resolveCategoryFoodImage,
+} from "@/lib/dishImages";
 
 function getCategoryShortName(name: string): string {
   const lower = name.toLowerCase();
@@ -81,15 +70,7 @@ function getCategoryShortName(name: string): string {
 }
 
 function getCategoryFoodImage(category: PublicCategoryWithItems): string {
-  const itemWithImage = category.items?.find((i) => i.image_url && i.image_url.trim().length > 0);
-  if (itemWithImage?.image_url) {
-    return itemWithImage.image_url;
-  }
-  const lower = category.name.toLowerCase();
-  for (const [key, url] of Object.entries(DEFAULT_CATEGORY_IMAGES)) {
-    if (lower.includes(key)) return url;
-  }
-  return DEFAULT_CATEGORY_IMAGES.default;
+  return resolveCategoryFoodImage(category);
 }
 
 function getCategoryEmoji(name: string): string {
@@ -182,8 +163,19 @@ interface DishCardProps {
   isSimilarSuggestion?: boolean;
 }
 
-function LazyDishImage({ src, alt }: { src: string; alt: string }) {
+function LazyDishImage({
+  src,
+  alt,
+  fallbackSrc,
+}: {
+  src: string;
+  alt: string;
+  fallbackSrc?: string;
+}) {
   const [loaded, setLoaded] = useState(false);
+  const fallback =
+    fallbackSrc ||
+    "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=600&auto=format&fit=crop&q=80";
 
   return (
     <div className="relative w-full h-full bg-[#EAE8E5] overflow-hidden">
@@ -198,9 +190,9 @@ function LazyDishImage({ src, alt }: { src: string; alt: string }) {
         decoding="async"
         onLoad={() => setLoaded(true)}
         onError={(e) => {
-          e.currentTarget.onerror = null;
-          e.currentTarget.src =
-            "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80";
+          if (e.currentTarget.src !== fallback) {
+            e.currentTarget.src = fallback;
+          }
           setLoaded(true);
         }}
         className={`w-full h-full object-cover transition-all duration-500 group-hover:scale-105 ${
@@ -213,6 +205,8 @@ function LazyDishImage({ src, alt }: { src: string; alt: string }) {
 
 function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion }: DishCardProps) {
   const isAvailable = item.is_available !== false;
+  const displayImage = getDishFoodImage(item, categoryName);
+  const fallbackImage = getDishFoodImage({ name: item.name }, categoryName);
 
   return (
     <div
@@ -227,13 +221,11 @@ function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion 
     >
       {/* Left: Thumbnail with interactive media badges */}
       <div className="relative w-22 h-22 sm:w-28 sm:h-28 rounded-2xl overflow-hidden bg-[#F0F2EF] border border-[#E3E0DE] shrink-0">
-        {item.image_url ? (
-          <LazyDishImage src={item.image_url} alt={item.name} />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-[#7E7465] bg-[#F0F2EF]">
-            <Utensils className="w-6 h-6 text-[#9E9486]" />
-          </div>
-        )}
+        <LazyDishImage
+          src={displayImage}
+          alt={item.name}
+          fallbackSrc={fallbackImage}
+        />
 
         {/* Compact Phone-Friendly Reel Badge */}
         {item.video && (
@@ -408,6 +400,7 @@ function OnDemandCategorySection({
             <DishCard
               key={item.id}
               item={item}
+              categoryName={category.name}
               feedback={feedbackMap[item.id]}
               onSelect={onSelectDish}
             />
