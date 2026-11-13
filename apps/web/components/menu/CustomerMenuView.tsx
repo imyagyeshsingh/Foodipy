@@ -45,6 +45,7 @@ import { useWebSocket } from "@/lib/useWebSocket";
 import {
   getDishFoodImage,
   getCategoryFoodImage as resolveCategoryFoodImage,
+  optimizeImageUrl,
 } from "@/lib/dishImages";
 
 function getCategoryShortName(name: string): string {
@@ -159,6 +160,8 @@ interface DishCardProps {
   item: PublicMenuItem;
   feedback?: ItemAggregateFeedback;
   categoryName?: string;
+  featuredImage?: string;
+  priority?: boolean;
   onSelect: (item: PublicMenuItem) => void;
   isSimilarSuggestion?: boolean;
 }
@@ -167,15 +170,23 @@ function LazyDishImage({
   src,
   alt,
   fallbackSrc,
+  priority = false,
 }: {
   src: string;
   alt: string;
   fallbackSrc?: string;
+  priority?: boolean;
 }) {
+  const imgRef = useRef<HTMLImageElement>(null);
   const [loaded, setLoaded] = useState(false);
-  const fallback =
-    fallbackSrc ||
-    "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=600&auto=format&fit=crop&q=80";
+  const optimizedSrc = optimizeImageUrl(src, 300);
+  const optimizedFallback = optimizeImageUrl(fallbackSrc, 300);
+
+  useEffect(() => {
+    if (imgRef.current && imgRef.current.complete) {
+      setLoaded(true);
+    }
+  }, [optimizedSrc]);
 
   return (
     <div className="relative w-full h-full bg-[#EAE8E5] overflow-hidden">
@@ -183,30 +194,44 @@ function LazyDishImage({
         <div className="absolute inset-0 bg-gradient-to-r from-[#EAE8E5] via-[#F4F2EF] to-[#EAE8E5] animate-pulse" />
       )}
       <img
-        src={src}
+        ref={imgRef}
+        src={optimizedSrc}
         alt={alt}
         referrerPolicy="no-referrer"
-        loading="lazy"
-        decoding="async"
+        loading={priority ? "eager" : "lazy"}
+        decoding={priority ? "sync" : "async"}
+        fetchPriority={priority ? "high" : "auto"}
         onLoad={() => setLoaded(true)}
         onError={(e) => {
-          if (e.currentTarget.src !== fallback) {
-            e.currentTarget.src = fallback;
+          if (e.currentTarget.src !== optimizedFallback) {
+            e.currentTarget.src = optimizedFallback;
           }
           setLoaded(true);
         }}
-        className={`w-full h-full object-cover transition-all duration-500 group-hover:scale-105 ${
-          loaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
+        className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 ${
+          loaded ? "opacity-100" : "opacity-90"
         }`}
       />
     </div>
   );
 }
 
-function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion }: DishCardProps) {
+function DishCard({
+  item,
+  feedback,
+  categoryName,
+  featuredImage,
+  priority = false,
+  onSelect,
+  isSimilarSuggestion,
+}: DishCardProps) {
   const isAvailable = item.is_available !== false;
-  const displayImage = getDishFoodImage(item, categoryName);
-  const fallbackImage = getDishFoodImage({ name: item.name }, categoryName);
+  // If item has uploaded custom image, use it; otherwise use the category's featured image!
+  const displayImage =
+    item.image_url && item.image_url.trim().length > 0
+      ? item.image_url.trim()
+      : (featuredImage || getDishFoodImage(item, categoryName));
+  const fallbackImage = featuredImage || getDishFoodImage({ name: item.name }, categoryName);
 
   return (
     <div
@@ -225,6 +250,7 @@ function DishCard({ item, feedback, categoryName, onSelect, isSimilarSuggestion 
           src={displayImage}
           alt={item.name}
           fallbackSrc={fallbackImage}
+          priority={priority}
         />
 
         {/* Compact Phone-Friendly Reel Badge */}
@@ -396,15 +422,20 @@ function OnDemandCategorySection({
 
       {isVisible ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {category.items.map((item) => (
-            <DishCard
-              key={item.id}
-              item={item}
-              categoryName={category.name}
-              feedback={feedbackMap[item.id]}
-              onSelect={onSelectDish}
-            />
-          ))}
+          {(() => {
+            const featuredImg = getCategoryFoodImage(category);
+            return category.items.map((item, itemIdx) => (
+              <DishCard
+                key={item.id}
+                item={item}
+                categoryName={category.name}
+                featuredImage={featuredImg}
+                priority={categoryIndex === 0 || isActiveCategory || itemIdx < 4}
+                feedback={feedbackMap[item.id]}
+                onSelect={onSelectDish}
+              />
+            ));
+          })()}
         </div>
       ) : (
         /* Zero layout shift, zero network bandwidth placeholder */
@@ -1065,6 +1096,7 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
                       key={item.id}
                       item={item}
                       categoryName={item.categoryName}
+                      featuredImage={resolveCategoryFoodImage({ name: item.categoryName || "" })}
                       feedback={feedbackMap[item.id]}
                       onSelect={setSelectedDish}
                       isSimilarSuggestion
@@ -1092,6 +1124,7 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
                   key={item.id}
                   item={item}
                   categoryName={item.categoryName}
+                  featuredImage={resolveCategoryFoodImage({ name: item.categoryName || "" })}
                   feedback={feedbackMap[item.id]}
                   onSelect={setSelectedDish}
                   isSimilarSuggestion

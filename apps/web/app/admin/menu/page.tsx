@@ -34,7 +34,7 @@ import {
 } from "@/lib/api";
 import { InstagramIcon, YoutubeIcon } from "@/components/icons/SocialIcons";
 import { RestaurantSwitcher } from "@/components/RestaurantSwitcher";
-import { getDishFoodImage, SAMPLE_PHOTO_PRESETS } from "@/lib/dishImages";
+import { getDishFoodImage, SAMPLE_PHOTO_PRESETS, optimizeImageUrl } from "@/lib/dishImages";
 import dynamic from "next/dynamic";
 
 const PromoBannerManagerModal = dynamic(
@@ -961,7 +961,8 @@ export default function AdminMenuPage() {
                 const activeVideo = item.videos?.[0];
                 const formattedPrice = `${item.currency === "INR" ? "₹" : "$"}${(item.price_minor / 100).toFixed(2)}`;
                 const itemCategoryName = categories.find((c) => c.id === item.category_id)?.name;
-                const displayPhotoUrl = photoAsset?.provider_url || getDishFoodImage({ name: item.name }, itemCategoryName);
+                const rawPhotoUrl = photoAsset?.provider_url || getDishFoodImage({ name: item.name }, itemCategoryName);
+                const displayPhotoUrl = optimizeImageUrl(rawPhotoUrl, 400);
 
                 return (
                   <div

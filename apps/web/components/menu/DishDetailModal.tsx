@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { X, Clock, Play, Plus, Minus, Check, Sparkles, Star, Image as ImageIcon } from "lucide-react";
 import { api, PublicMenuItem, ItemAggregateFeedback } from "@/lib/api";
-import { getDishFoodImage } from "@/lib/dishImages";
+import { getDishFoodImage, optimizeImageUrl } from "@/lib/dishImages";
 
 const SocialVideoPlayer = dynamic(() => import("@/components/menu/SocialVideoPlayer"), {
   ssr: false,
@@ -100,8 +100,8 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
     onClose();
   };
 
-  const displayImage = getDishFoodImage(item);
-  const fallbackImage = getDishFoodImage({ name: item.name });
+  const displayImage = optimizeImageUrl(getDishFoodImage(item), 600);
+  const fallbackImage = optimizeImageUrl(getDishFoodImage({ name: item.name }), 600);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#433C32]/60 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
