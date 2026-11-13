@@ -210,6 +210,7 @@ export interface PublicCategoryWithItems {
   id: string;
   name: string;
   display_order: number;
+  image_url?: string | null;
   items: PublicMenuItem[];
 }
 
@@ -240,6 +241,7 @@ export interface CategoryItem {
   name: string;
   display_order: number;
   is_active: boolean;
+  image_url?: string | null;
 }
 
 export interface MenuItemAdmin {
@@ -351,7 +353,11 @@ export const api = {
       restaurantId,
     }),
 
-  createCategory: (data: { name: string; display_order?: number; is_active?: boolean }, userId: string, restaurantId?: string) =>
+  createCategory: (
+    data: { name: string; display_order?: number; is_active?: boolean; image_url?: string },
+    userId: string,
+    restaurantId?: string
+  ) =>
     fetchApi<CategoryItem>("/api/v1/restaurant/categories", {
       method: "POST",
       body: JSON.stringify(data),
@@ -361,7 +367,7 @@ export const api = {
 
   updateCategory: (
     categoryId: string,
-    data: { name?: string; display_order?: number; is_active?: boolean },
+    data: { name?: string; display_order?: number; is_active?: boolean; image_url?: string | null },
     userId: string,
     restaurantId?: string
   ) =>

@@ -67,6 +67,7 @@ async def create_category(
         name=payload.name,
         display_order=payload.display_order,
         is_active=payload.is_active,
+        image_url=payload.image_url.strip() if payload.image_url else None,
     )
     db.add(category)
     await db.commit()
@@ -101,6 +102,8 @@ async def update_category(
         category.display_order = payload.display_order
     if payload.is_active is not None:
         category.is_active = payload.is_active
+    if payload.image_url is not None:
+        category.image_url = payload.image_url.strip() or None
 
     await db.commit()
     await db.refresh(category)

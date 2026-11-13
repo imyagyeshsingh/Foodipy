@@ -171,26 +171,35 @@ function LazyDishImage({
   alt,
   fallbackSrc,
   priority = false,
+  fallbackEmoji,
 }: {
   src: string;
   alt: string;
   fallbackSrc?: string;
   priority?: boolean;
+  fallbackEmoji?: React.ReactNode;
 }) {
   const imgRef = useRef<HTMLImageElement>(null);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
   const optimizedSrc = optimizeImageUrl(src, 300);
   const optimizedFallback = optimizeImageUrl(fallbackSrc, 300);
 
   useEffect(() => {
-    if (imgRef.current && imgRef.current.complete) {
+    setLoaded(false);
+    setFailed(false);
+    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
       setLoaded(true);
     }
   }, [optimizedSrc]);
 
+  if (failed && fallbackEmoji) {
+    return <>{fallbackEmoji}</>;
+  }
+
   return (
     <div className="relative w-full h-full bg-[#EAE8E5] overflow-hidden">
-      {!loaded && (
+      {!loaded && !failed && (
         <div className="absolute inset-0 bg-gradient-to-r from-[#EAE8E5] via-[#F4F2EF] to-[#EAE8E5] animate-pulse" />
       )}
       <img
@@ -203,13 +212,15 @@ function LazyDishImage({
         fetchPriority={priority ? "high" : "auto"}
         onLoad={() => setLoaded(true)}
         onError={(e) => {
-          if (e.currentTarget.src !== optimizedFallback) {
+          if (optimizedFallback && e.currentTarget.src !== optimizedFallback) {
             e.currentTarget.src = optimizedFallback;
+          } else {
+            setFailed(true);
           }
           setLoaded(true);
         }}
         className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 ${
-          loaded ? "opacity-100" : "opacity-90"
+          loaded && !failed ? "opacity-100" : "opacity-0"
         }`}
       />
     </div>
@@ -226,12 +237,23 @@ function DishCard({
   isSimilarSuggestion,
 }: DishCardProps) {
   const isAvailable = item.is_available !== false;
-  // If item has uploaded custom image, use it; otherwise use the category's featured image!
+  // If item has uploaded custom image, use it; otherwise use the category's real featured image!
   const displayImage =
     item.image_url && item.image_url.trim().length > 0
       ? item.image_url.trim()
-      : (featuredImage || getDishFoodImage(item, categoryName));
-  const fallbackImage = featuredImage || getDishFoodImage({ name: item.name }, categoryName);
+      : (featuredImage && featuredImage.trim().length > 0 ? featuredImage.trim() : "");
+  const fallbackImage = displayImage;
+
+  const emojiPlaceholder = (
+    <div className="w-full h-full flex flex-col items-center justify-center text-[#7E7465] bg-gradient-to-br from-[#F5F2EF] to-[#EAE5DF]">
+      <span className="text-2xl sm:text-3xl select-none mb-0.5">
+        {getCategoryEmoji(categoryName || item.name)}
+      </span>
+      <span className="text-[9px] font-bold text-[#A89F91] tracking-wider uppercase">
+        {item.prep_time_minutes ? `${item.prep_time_minutes}m` : "Fresh"}
+      </span>
+    </div>
+  );
 
   return (
     <div
@@ -246,12 +268,17 @@ function DishCard({
     >
       {/* Left: Thumbnail with interactive media badges */}
       <div className="relative w-22 h-22 sm:w-28 sm:h-28 rounded-2xl overflow-hidden bg-[#F0F2EF] border border-[#E3E0DE] shrink-0">
-        <LazyDishImage
-          src={displayImage}
-          alt={item.name}
-          fallbackSrc={fallbackImage}
-          priority={priority}
-        />
+        {displayImage ? (
+          <LazyDishImage
+            src={displayImage}
+            alt={item.name}
+            fallbackSrc={fallbackImage}
+            priority={priority}
+            fallbackEmoji={emojiPlaceholder}
+          />
+        ) : (
+          emojiPlaceholder
+        )}
 
         {/* Compact Phone-Friendly Reel Badge */}
         {item.video && (
@@ -423,7 +450,7 @@ function OnDemandCategorySection({
       {isVisible ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {(() => {
-            const featuredImg = getCategoryFoodImage(category);
+            const featuredImg = category.image_url?.trim() || "";
             return category.items.map((item, itemIdx) => (
               <DishCard
                 key={item.id}
@@ -983,7 +1010,7 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
                     }}
                     className="flex flex-col items-center flex-shrink-0 group focus:outline-none transition-all active:scale-95 cursor-pointer"
                   >
-                    {/* Circular Food Photo */}
+                    {/* Circular Food Photo or Category Icon */}
                     <div
                       className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden transition-all duration-200 bg-white shadow-2xs ${
                         isActive
@@ -991,18 +1018,19 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
                           : "border border-[#E3E0DE] group-hover:border-[#8C6057]/60 group-hover:scale-102"
                       }`}
                     >
-                      <img
-                        src={imageUrl}
-                        alt={category.name}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
-                        loading="lazy"
-                        onError={(e) => {
-                          e.currentTarget.onerror = null;
-                          e.currentTarget.src =
-                            "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=300&auto=format&fit=crop&q=80";
-                        }}
-                      />
+                      {imageUrl ? (
+                        <img
+                          src={optimizeImageUrl(imageUrl, 150)}
+                          alt={category.name}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
+                          loading="eager"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#F5F2EF] to-[#EAE5DF] text-xl sm:text-2xl select-none">
+                          <span>{getCategoryEmoji(category.name)}</span>
+                        </div>
+                      )}
                       {isActive && (
                         <div className="absolute inset-0 bg-[#8C6057]/10 pointer-events-none" />
                       )}
@@ -1091,17 +1119,23 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                  {similarDishes.map((item) => (
-                    <DishCard
-                      key={item.id}
-                      item={item}
-                      categoryName={item.categoryName}
-                      featuredImage={resolveCategoryFoodImage({ name: item.categoryName || "" })}
-                      feedback={feedbackMap[item.id]}
-                      onSelect={setSelectedDish}
-                      isSimilarSuggestion
-                    />
-                  ))}
+                  {similarDishes.map((item) => {
+                    const parentCat = menuData?.categories.find(
+                      (c) => c.name.toLowerCase() === (item.categoryName || "").toLowerCase()
+                    );
+                    const catFeaturedImg = parentCat?.image_url?.trim() || "";
+                    return (
+                      <DishCard
+                        key={item.id}
+                        item={item}
+                        categoryName={item.categoryName}
+                        featuredImage={catFeaturedImg}
+                        feedback={feedbackMap[item.id]}
+                        onSelect={setSelectedDish}
+                        isSimilarSuggestion
+                      />
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -1119,17 +1153,23 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {similarDishes.map((item) => (
-                <DishCard
-                  key={item.id}
-                  item={item}
-                  categoryName={item.categoryName}
-                  featuredImage={resolveCategoryFoodImage({ name: item.categoryName || "" })}
-                  feedback={feedbackMap[item.id]}
-                  onSelect={setSelectedDish}
-                  isSimilarSuggestion
-                />
-              ))}
+              {similarDishes.map((item) => {
+                const parentCat = menuData?.categories.find(
+                  (c) => c.name.toLowerCase() === (item.categoryName || "").toLowerCase()
+                );
+                const catFeaturedImg = parentCat?.image_url?.trim() || "";
+                return (
+                  <DishCard
+                    key={item.id}
+                    item={item}
+                    categoryName={item.categoryName}
+                    featuredImage={catFeaturedImg}
+                    feedback={feedbackMap[item.id]}
+                    onSelect={setSelectedDish}
+                    isSimilarSuggestion
+                  />
+                );
+              })}
             </div>
           </div>
         )}

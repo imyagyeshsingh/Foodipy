@@ -10,6 +10,7 @@ class CategoryBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     display_order: int = 0
     is_active: bool = True
+    image_url: Optional[str] = None
 
 
 class CategoryCreate(CategoryBase):
@@ -20,6 +21,7 @@ class CategoryUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     display_order: Optional[int] = None
     is_active: Optional[bool] = None
+    image_url: Optional[str] = None
 
 
 class CategoryResponse(CategoryBase):
@@ -155,6 +157,7 @@ class PublicCategoryWithItems(BaseModel):
     id: uuid.UUID
     name: str
     display_order: int
+    image_url: Optional[str] = None
     items: List[PublicMenuItem] = Field(default_factory=list)
 
 

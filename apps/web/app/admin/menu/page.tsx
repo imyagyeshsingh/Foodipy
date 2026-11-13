@@ -34,7 +34,7 @@ import {
 } from "@/lib/api";
 import { InstagramIcon, YoutubeIcon } from "@/components/icons/SocialIcons";
 import { RestaurantSwitcher } from "@/components/RestaurantSwitcher";
-import { getDishFoodImage, SAMPLE_PHOTO_PRESETS, optimizeImageUrl } from "@/lib/dishImages";
+import { getDishFoodImage, SAMPLE_PHOTO_PRESETS, optimizeImageUrl, getCategoryEmoji } from "@/lib/dishImages";
 import dynamic from "next/dynamic";
 
 const PromoBannerManagerModal = dynamic(
@@ -120,6 +120,10 @@ export default function AdminMenuPage() {
   // New Category Form State
   const [newCatName, setNewCatName] = useState("");
   const [newCatOrder, setNewCatOrder] = useState(0);
+  const [newCatImageUrl, setNewCatImageUrl] = useState("");
+  const [targetCatForPhoto, setTargetCatForPhoto] = useState<CategoryItem | null>(null);
+  const catPhotoFileInputRef = useRef<HTMLInputElement | null>(null);
+  const targetCatFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // New Item Form State
   const [itemCatId, setItemCatId] = useState("");
@@ -284,15 +288,37 @@ export default function AdminMenuPage() {
     if (!newCatName.trim()) return;
     try {
       await api.createCategory(
-        { name: newCatName.trim(), display_order: Number(newCatOrder) },
+        {
+          name: newCatName.trim(),
+          display_order: Number(newCatOrder),
+          image_url: newCatImageUrl.trim() || undefined,
+        },
         testUserId,
         profile?.restaurant?.id
       );
       setNewCatName("");
-      setIsCategoryModalOpen(false);
+      setNewCatOrder(0);
+      setNewCatImageUrl("");
       await loadData(profile?.restaurant?.id);
     } catch (err: any) {
       alert("Failed to create category: " + err.message);
+    }
+  };
+
+  const handleUpdateCategoryPhoto = async (catId: string, imageUrl: string | null) => {
+    try {
+      await api.updateCategory(
+        catId,
+        { image_url: imageUrl },
+        testUserId,
+        profile?.restaurant?.id
+      );
+      setCategories((prev) =>
+        prev.map((c) => (c.id === catId ? { ...c, image_url: imageUrl } : c))
+      );
+      await loadData(profile?.restaurant?.id);
+    } catch (err: any) {
+      alert("Failed to update category image: " + err.message);
     }
   };
 
@@ -704,6 +730,35 @@ export default function AdminMenuPage() {
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-6 py-8 flex-1 w-full">
+        {/* Hidden Category File Inputs - accessible from banner and modal */}
+        <input
+          type="file"
+          ref={catPhotoFileInputRef}
+          accept="image/*"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) {
+              handleUploadDishPhoto(file, (url) => setNewCatImageUrl(url));
+            }
+            e.target.value = "";
+          }}
+          className="hidden"
+        />
+        <input
+          type="file"
+          ref={targetCatFileInputRef}
+          accept="image/*"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file && targetCatForPhoto) {
+              handleUploadDishPhoto(file, (url) => {
+                handleUpdateCategoryPhoto(targetCatForPhoto.id, url);
+              });
+            }
+            e.target.value = "";
+          }}
+          className="hidden"
+        />
         {/* Banner */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
@@ -882,34 +937,110 @@ export default function AdminMenuPage() {
               </div>
             )}
 
-            {/* Active Category Action Banner with Instant Delete */}
+            {/* Active Category Action Banner with Featured Image & Instant Delete */}
             {selectedCategoryId !== "ALL" && (() => {
               const selectedCat = categories.find((c) => c.id === selectedCategoryId);
               if (!selectedCat) return null;
               const count = menuItems.filter((i) => i.category_id === selectedCat.id).length;
               return (
-                <div className="flex items-center justify-between p-3.5 mb-5 rounded-2xl bg-white border border-[#E3E0DE] shadow-xs">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-[#D9EAD6] flex items-center justify-center text-[#5C5346]">
-                      <Layers className="w-4 h-4 text-[#8C6057]" />
+                <div className="p-3.5 mb-5 rounded-2xl bg-white border border-[#E3E0DE] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {/* Category Featured Image Thumbnail */}
+                    <div
+                      onClick={() => {
+                        setTargetCatForPhoto(selectedCat);
+                        targetCatFileInputRef.current?.click();
+                      }}
+                      className="relative w-12 h-12 rounded-2xl overflow-hidden bg-[#F0F2EF] border border-[#E3E0DE] shrink-0 cursor-pointer group shadow-2xs"
+                      title="Click to upload or change category featured photo"
+                    >
+                      {selectedCat.image_url ? (
+                        <img
+                          src={optimizeImageUrl(selectedCat.image_url, 150)}
+                          alt={selectedCat.name}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-[#D9EAD6] text-[#8C6057]">
+                          <span className="text-xl select-none">{getCategoryEmoji(selectedCat.name)}</span>
+                        </div>
+                      )}
+                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity">
+                        <Camera className="w-4 h-4" />
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="font-bold text-xs text-[#5C5346] flex items-center gap-1.5">
-                        <span>{selectedCat.name}</span>
-                        <span className="text-[11px] font-normal text-[#7E7465]">({count} dishes)</span>
-                      </h3>
-                      <span className="text-[10px] text-[#A89F91]">Display order: #{selectedCat.display_order}</span>
+
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-bold text-sm text-[#5C5346] truncate">
+                          {selectedCat.name}
+                        </h3>
+                        <span className="text-[11px] font-semibold text-[#7E7465] bg-[#F0F2EF] px-2 py-0.5 rounded-full">
+                          {count} {count === 1 ? "dish" : "dishes"}
+                        </span>
+                        <span className="text-[10px] text-[#A89F91]">
+                          Order: #{selectedCat.display_order}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 mt-1 text-[11px]">
+                        {isUploadingPhoto && targetCatForPhoto?.id === selectedCat.id ? (
+                          <span className="text-[#8C6057] font-semibold flex items-center gap-1.5">
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Uploading featured photo...</span>
+                          </span>
+                        ) : selectedCat.image_url ? (
+                          <>
+                            <span className="text-[#3D6B35] font-semibold flex items-center gap-1">
+                              <Check className="w-3 h-3 stroke-[3]" /> Featured Image Active
+                            </span>
+                            <span className="text-[#A89F91]">•</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTargetCatForPhoto(selectedCat);
+                                targetCatFileInputRef.current?.click();
+                              }}
+                              className="text-[#8C6057] hover:underline font-semibold"
+                            >
+                              Change photo
+                            </button>
+                            <span className="text-[#A89F91]">•</span>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateCategoryPhoto(selectedCat.id, null)}
+                              className="text-red-500 hover:underline font-medium"
+                            >
+                              Remove
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTargetCatForPhoto(selectedCat);
+                              targetCatFileInputRef.current?.click();
+                            }}
+                            className="text-[#8C6057] font-semibold hover:underline flex items-center gap-1 bg-[#F5EDE8] px-2 py-0.5 rounded-lg border border-[#8C6057]/20"
+                          >
+                            <Camera className="w-3 h-3" />
+                            <span>+ Add Featured Image (shows on dishes)</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteCategory(selectedCat.id, selectedCat.name, count)}
-                    className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 shadow-2xs"
-                    title={`Delete category "${selectedCat.name}"`}
-                  >
-                    <Trash2 className="w-3.5 h-3.5 text-red-600" />
-                    <span>Delete Category</span>
-                  </button>
+
+                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCategory(selectedCat.id, selectedCat.name, count)}
+                      className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 shadow-2xs"
+                      title={`Delete category "${selectedCat.name}"`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-red-600" />
+                      <span>Delete Category</span>
+                    </button>
+                  </div>
                 </div>
               );
             })()}
@@ -960,8 +1091,10 @@ export default function AdminMenuPage() {
                 const modelAsset = item.assets.find((a) => a.asset_type === "MODEL_3D");
                 const activeVideo = item.videos?.[0];
                 const formattedPrice = `${item.currency === "INR" ? "₹" : "$"}${(item.price_minor / 100).toFixed(2)}`;
-                const itemCategoryName = categories.find((c) => c.id === item.category_id)?.name;
-                const rawPhotoUrl = photoAsset?.provider_url || getDishFoodImage({ name: item.name }, itemCategoryName);
+                const itemCategory = categories.find((c) => c.id === item.category_id);
+                const itemCategoryName = itemCategory?.name;
+                const categoryFeaturedImg = itemCategory?.image_url;
+                const rawPhotoUrl = photoAsset?.provider_url || categoryFeaturedImg || "";
                 const displayPhotoUrl = optimizeImageUrl(rawPhotoUrl, 400);
 
                 return (
@@ -982,30 +1115,41 @@ export default function AdminMenuPage() {
                       }}
                       title="Tap to upload photo or attach reel"
                     >
-                      <img
-                        src={displayPhotoUrl}
-                        alt={item.name}
-                        referrerPolicy="no-referrer"
-                        loading={index < 6 ? "eager" : "lazy"}
-                        decoding="async"
-                        className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform duration-500"
-                        onError={(e) => {
-                          e.currentTarget.onerror = null;
-                          e.currentTarget.src =
-                            "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=600&auto=format&fit=crop&q=80";
-                        }}
-                      />
+                      {displayPhotoUrl ? (
+                        <img
+                          src={displayPhotoUrl}
+                          alt={item.name}
+                          referrerPolicy="no-referrer"
+                          loading={index < 6 ? "eager" : "lazy"}
+                          decoding="async"
+                          className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center text-[#7E7465] bg-gradient-to-br from-[#F5F2EF] to-[#EAE5DF]">
+                          <span className="text-3xl select-none mb-1">
+                            {getCategoryEmoji(itemCategoryName || item.name)}
+                          </span>
+                          <span className="text-[10px] font-bold text-[#8C6057] flex items-center gap-1 bg-white/80 px-2 py-0.5 rounded-full shadow-2xs">
+                            <Camera className="w-3 h-3" />
+                            <span>Upload Dish Photo</span>
+                          </span>
+                        </div>
+                      )}
 
                       {/* Photo Status Pill */}
-                      {!photoAsset ? (
-                        <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-white text-[10px] font-semibold flex items-center gap-1 shadow-sm">
-                          <Sparkles className="w-2.5 h-2.5 text-amber-300" />
-                          <span>Auto Photo</span>
-                        </div>
-                      ) : (
+                      {photoAsset ? (
                         <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-emerald-700/80 backdrop-blur-xs text-white text-[10px] font-semibold flex items-center gap-1 shadow-sm">
                           <Check className="w-2.5 h-2.5 text-white stroke-[3]" />
                           <span>Custom Photo</span>
+                        </div>
+                      ) : categoryFeaturedImg ? (
+                        <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-[#8C6057]/90 backdrop-blur-xs text-white text-[10px] font-semibold flex items-center gap-1 shadow-sm">
+                          <Layers className="w-2.5 h-2.5 text-white" />
+                          <span>Category Photo</span>
+                        </div>
+                      ) : (
+                        <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/50 backdrop-blur-xs text-white text-[10px] font-semibold flex items-center gap-1 shadow-sm">
+                          <span>No Photo</span>
                         </div>
                       )}
 
@@ -1173,7 +1317,63 @@ export default function AdminMenuPage() {
                     />
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  {/* Category Featured Image Upload Field */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-[11px] font-bold text-[#5C5346]">
+                        Category Featured Image (Optional)
+                      </label>
+                      <span className="text-[10px] text-[#3D6B35] font-semibold bg-[#D9EAD6] px-2 py-0.5 rounded-full">
+                        📸 Camera / Gallery
+                      </span>
+                    </div>
+
+                    {isUploadingPhoto ? (
+                      <div className="border border-[#E3E0DE] bg-white rounded-xl p-3 flex items-center justify-center gap-2">
+                        <Loader2 className="w-4 h-4 text-[#8C6057] animate-spin" />
+                        <span className="text-xs font-semibold text-[#5C5346]">Uploading photo...</span>
+                      </div>
+                    ) : newCatImageUrl ? (
+                      <div className="rounded-xl border border-[#E3E0DE] bg-white p-2 flex items-center justify-between gap-2.5 shadow-2xs">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <img
+                            src={newCatImageUrl}
+                            alt="Category Preview"
+                            className="w-10 h-10 rounded-lg object-cover border border-[#E3E0DE]"
+                          />
+                          <div className="min-w-0">
+                            <span className="text-xs font-bold text-[#5C5346] flex items-center gap-1">
+                              <Check className="w-3 h-3 text-emerald-600 stroke-[3]" />
+                              <span>Featured Image Ready</span>
+                            </span>
+                            <span className="text-[10px] text-[#7E7465] block truncate">
+                              {newCatImageUrl.includes("cloudinary.com") ? "Cloudinary CDN" : newCatImageUrl}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setNewCatImageUrl("")}
+                          className="p-1.5 rounded-lg hover:bg-red-50 text-[#7E7465] hover:text-red-600 transition-colors"
+                          title="Remove image"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div
+                        onClick={() => catPhotoFileInputRef.current?.click()}
+                        className="border-2 border-dashed border-[#8C6057]/40 hover:border-[#8C6057] bg-white rounded-xl p-3 text-center cursor-pointer transition-all active:scale-[0.99] group flex items-center justify-center gap-2 shadow-2xs"
+                      >
+                        <Camera className="w-4 h-4 text-[#8C6057]" />
+                        <span className="text-xs font-bold text-[#5C5346]">
+                          Upload Featured Image from Phone
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-3 pt-1">
                     <div className="flex-1">
                       <label className="block text-[11px] font-bold text-[#5C5346] mb-1">
                         Display Order Priority
@@ -1198,11 +1398,11 @@ export default function AdminMenuPage() {
                 </form>
               </div>
 
-              {/* Section 2: Existing Categories List with Delete Option */}
+              {/* Section 2: Existing Categories List with Featured Images & Delete Option */}
               <div>
                 <h3 className="text-xs font-bold text-[#5C5346] mb-2.5 flex items-center justify-between">
                   <span>Existing Categories ({categories.length})</span>
-                  <span className="text-[10px] font-normal text-[#7E7465]">Click Delete to remove</span>
+                  <span className="text-[10px] font-normal text-[#7E7465]">Click photo to change</span>
                 </h3>
 
                 {categories.length === 0 ? (
@@ -1219,16 +1419,61 @@ export default function AdminMenuPage() {
                           className="flex items-center justify-between p-3 rounded-2xl bg-white border border-[#E3E0DE] hover:border-[#8C6057]/40 transition-colors shadow-2xs"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-7 h-7 rounded-xl bg-[#D9EAD6] flex items-center justify-center text-[#5C5346] shrink-0 text-xs font-bold">
-                              {cat.display_order}
+                            {/* Category Thumbnail Image with Upload Trigger */}
+                            <div
+                              onClick={() => {
+                                setTargetCatForPhoto(cat);
+                                targetCatFileInputRef.current?.click();
+                              }}
+                              className="relative w-10 h-10 rounded-xl overflow-hidden bg-[#F0F2EF] border border-[#E3E0DE] shrink-0 cursor-pointer group/thumb shadow-2xs"
+                              title="Click to change category featured image"
+                            >
+                              {cat.image_url ? (
+                                <img
+                                  src={cat.image_url}
+                                  alt={cat.name}
+                                  className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center text-[#7E7465]">
+                                  <Layers className="w-4 h-4 text-[#8C6057]" />
+                                </div>
+                              )}
+                              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/thumb:opacity-100 flex items-center justify-center text-white transition-opacity">
+                                <Camera className="w-3.5 h-3.5" />
+                              </div>
                             </div>
+
                             <div className="min-w-0">
                               <h4 className="text-xs font-bold text-[#5C5346] truncate">
                                 {cat.name}
                               </h4>
-                              <span className="text-[10px] text-[#7E7465]">
-                                {count} dish{count === 1 ? "" : "es"} attached
-                              </span>
+                              <div className="flex items-center gap-2 mt-0.5">
+                                <span className="text-[10px] text-[#7E7465]">
+                                  {count} dish{count === 1 ? "" : "es"}
+                                </span>
+                                {cat.image_url ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateCategoryPhoto(cat.id, null)}
+                                    className="text-[10px] text-red-500 hover:underline"
+                                  >
+                                    Remove photo
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setTargetCatForPhoto(cat);
+                                      targetCatFileInputRef.current?.click();
+                                    }}
+                                    className="text-[10px] text-[#8C6057] font-semibold hover:underline flex items-center gap-0.5"
+                                  >
+                                    <Camera className="w-2.5 h-2.5" />
+                                    <span>+ Add photo</span>
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           </div>
 

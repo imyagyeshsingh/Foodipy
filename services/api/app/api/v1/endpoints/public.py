@@ -136,6 +136,7 @@ async def build_public_menu_for_restaurant(restaurant: Restaurant, db: AsyncSess
                 id=cat.id,
                 name=cat.name,
                 display_order=cat.display_order,
+                image_url=cat.image_url,
                 items=items_list,
             )
         )
