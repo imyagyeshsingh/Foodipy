@@ -3,37 +3,196 @@ import crypto from "crypto";
 
 export const runtime = "nodejs";
 
+function extractOgImage(html: string): string | null {
+  // 1. og:image
+  const ogMatch =
+    html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+  if (ogMatch && ogMatch[1]) return ogMatch[1].trim();
+
+  // 2. twitter:image
+  const twitterMatch =
+    html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i) ||
+    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']twitter:image["']/i);
+  if (twitterMatch && twitterMatch[1]) return twitterMatch[1].trim();
+
+  // 3. link rel="image_src"
+  const linkMatch = html.match(/<link[^>]+rel=["']image_src["'][^>]+href=["']([^"']+)["']/i);
+  if (linkMatch && linkMatch[1]) return linkMatch[1].trim();
+
+  // 4. first large img tag with high-res source
+  const imgMatch = html.match(/<img[^>]+src=["'](https?:\/\/[^"']+\.(?:jpg|jpeg|png|webp)[^"']*)["']/i);
+  if (imgMatch && imgMatch[1]) return imgMatch[1].trim();
+
+  return null;
+}
+
+function cleanInputUrl(input: string): string {
+  let url = input.trim();
+
+  // Strip accidental leading characters before http:// or https:// (e.g. "es.unhttps://...")
+  const httpsIdx = url.indexOf("https://");
+  const httpIdx = url.indexOf("http://");
+  if (httpsIdx > 0) {
+    url = url.substring(httpsIdx);
+  } else if (httpIdx > 0 && httpsIdx === -1) {
+    url = url.substring(httpIdx);
+  }
+
+  // Unwrap Google Images redirect link
+  if (url.includes("google.") && url.includes("/imgres")) {
+    try {
+      const parsed = new URL(url);
+      const imgurl = parsed.searchParams.get("imgurl");
+      if (imgurl) url = decodeURIComponent(imgurl);
+    } catch {
+      // ignore
+    }
+  }
+
+  // Convert Unsplash photo page links to direct image CDN links
+  if (url.includes("unsplash.com/photos/")) {
+    try {
+      const parsed = new URL(url);
+      const segments = parsed.pathname.split("/").filter(Boolean);
+      const lastSegment = segments[segments.length - 1];
+      if (lastSegment) {
+        const parts = lastSegment.split("-");
+        const photoId = parts[parts.length - 1] || lastSegment;
+        return `https://images.unsplash.com/photo-${photoId}?auto=format&fit=crop&w=1200&q=80`;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return url;
+}
+
 export async function POST(request: NextRequest) {
   try {
-    const formData = await request.formData();
-    const file = formData.get("file") as File | null;
+    let file: File | null = null;
+    let remoteUrl: string | null = null;
 
-    if (!file) {
+    const reqContentType = request.headers.get("content-type") || "";
+    if (reqContentType.includes("application/json")) {
+      const body = await request.json();
+      remoteUrl = body.imageUrl || body.url || null;
+    } else {
+      const formData = await request.formData();
+      file = formData.get("file") as File | null;
+      remoteUrl = (formData.get("imageUrl") as string) || (formData.get("url") as string) || null;
+    }
+
+    if (!file && !remoteUrl) {
       return NextResponse.json(
-        { error: "No image file provided." },
+        { error: "No image file or image link provided." },
         { status: 400 }
       );
     }
 
-    // 1. Strict validation: Only photos / images allowed (NO chef video / reels)
-    const mimeType = file.type || "";
-    if (!mimeType.startsWith("image/")) {
-      return NextResponse.json(
-        {
-          error:
-            "Only dish photos/images (JPG, PNG, WebP) are allowed. Chef making videos/reels must not be uploaded here.",
-        },
-        { status: 400 }
-      );
+    let mimeType = "image/jpeg";
+    let dataUri = "";
+
+    // ── Case A: User uploaded a File from device ──
+    if (file) {
+      mimeType = file.type || "image/jpeg";
+      if (!mimeType.startsWith("image/")) {
+        return NextResponse.json(
+          {
+            error:
+              "Only dish photos/images (JPG, PNG, WebP) are allowed. Chef making videos/reels must not be uploaded here.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const MAX_SIZE_BYTES = 10 * 1024 * 1024;
+      if (file.size > MAX_SIZE_BYTES) {
+        return NextResponse.json(
+          { error: "Image file exceeds the 10MB limit. Please select a smaller photo." },
+          { status: 400 }
+        );
+      }
+
+      const arrayBuffer = await file.arrayBuffer();
+      const base64Data = Buffer.from(arrayBuffer).toString("base64");
+      dataUri = `data:${mimeType};base64,${base64Data}`;
     }
 
-    // 2. Size limit: 10MB
-    const MAX_SIZE_BYTES = 10 * 1024 * 1024;
-    if (file.size > MAX_SIZE_BYTES) {
-      return NextResponse.json(
-        { error: "Image file exceeds the 10MB limit. Please select a smaller photo." },
-        { status: 400 }
-      );
+    // ── Case B: User provided an Image / Webpage URL ──
+    else if (remoteUrl) {
+      const cleanedUrl = cleanInputUrl(remoteUrl);
+
+      // If already a Cloudinary CDN image, return immediately
+      if (cleanedUrl.includes("res.cloudinary.com") && cleanedUrl.includes("/image/upload/")) {
+        return NextResponse.json({ url: cleanedUrl });
+      }
+
+      try {
+        const fetchRes = await fetch(cleanedUrl, {
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+            Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+          },
+          redirect: "follow",
+        });
+
+        if (!fetchRes.ok) {
+          throw new Error(`Failed to fetch image from link (HTTP ${fetchRes.status})`);
+        }
+
+        const fetchedContentType = fetchRes.headers.get("content-type") || "";
+
+        let directImgUrl = cleanedUrl;
+        // If the URL was an HTML webpage (e.g. iStock, Freepik, Unsplash gallery, Pinterest):
+        if (fetchedContentType.includes("text/html")) {
+          const htmlText = await fetchRes.text();
+          const extracted = extractOgImage(htmlText);
+          if (extracted) {
+            directImgUrl = extracted.startsWith("//") ? `https:${extracted}` : extracted;
+          } else {
+            return NextResponse.json(
+              {
+                error:
+                  "The provided link is an HTML webpage with no preview image found. Please copy the direct image link (ending in .jpg, .png, .webp) or upload directly from your device.",
+              },
+              { status: 400 }
+            );
+          }
+        }
+
+        // Now download the direct image bytes
+        const imgDownloadRes =
+          directImgUrl === cleanedUrl && !fetchedContentType.includes("text/html")
+            ? fetchRes
+            : await fetch(directImgUrl, {
+                headers: {
+                  "User-Agent":
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+                  Accept: "image/*",
+                },
+                redirect: "follow",
+              });
+
+        const imgBuffer = await imgDownloadRes.arrayBuffer();
+        mimeType = imgDownloadRes.headers.get("content-type") || "image/jpeg";
+        if (mimeType.includes("text/html")) mimeType = "image/jpeg";
+
+        const base64Data = Buffer.from(imgBuffer).toString("base64");
+        dataUri = `data:${mimeType};base64,${base64Data}`;
+      } catch (err: any) {
+        console.error("Failed to fetch remote image:", err);
+        return NextResponse.json(
+          {
+            error:
+              err.message ||
+              "Could not load image from the provided link. Please ensure the link is public and accessible, or upload the photo directly.",
+          },
+          { status: 400 }
+        );
+      }
     }
 
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
@@ -41,9 +200,10 @@ export async function POST(request: NextRequest) {
     const apiSecret = process.env.CLOUDINARY_API_SECRET;
 
     if (!cloudName || !apiKey || !apiSecret) {
-      console.error(
-        "Missing Cloudinary environment variables. Please ensure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET are set."
-      );
+      console.warn("Cloudinary not configured. Returning original link if available.");
+      if (remoteUrl) {
+        return NextResponse.json({ url: cleanInputUrl(remoteUrl) });
+      }
       return NextResponse.json(
         {
           error:
@@ -57,11 +217,6 @@ export async function POST(request: NextRequest) {
     const folder = "foodipy/dishes";
     const paramsToSign = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
     const signature = crypto.createHash("sha1").update(paramsToSign).digest("hex");
-
-    // Convert file to base64 data URI for 100% reliable Node fetch transmission
-    const arrayBuffer = await file.arrayBuffer();
-    const base64Data = Buffer.from(arrayBuffer).toString("base64");
-    const dataUri = `data:${mimeType || "image/jpeg"};base64,${base64Data}`;
 
     const uploadFormData = new FormData();
     uploadFormData.append("file", dataUri);

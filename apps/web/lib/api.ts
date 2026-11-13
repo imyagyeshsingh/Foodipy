@@ -402,6 +402,21 @@ export const api = {
     return data;
   },
 
+  importImageFromUrl: async (
+    imageUrl: string
+  ): Promise<{ url: string; public_id?: string; width?: number; height?: number }> => {
+    const res = await fetch("/api/upload/image", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ imageUrl }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to import image from link");
+    }
+    return data;
+  },
+
   getMenuItems: (userId: string, restaurantId?: string, categoryId?: string) =>
     fetchApi<MenuItemAdmin[]>(`/api/v1/restaurant/menu-items${categoryId ? `?category_id=${categoryId}` : ""}`, {
       userId,

@@ -119,6 +119,7 @@ export default function AutoPromoBanner({
                 <img
                   src={banner.image_url}
                   alt={banner.title}
+                  referrerPolicy="no-referrer"
                   className="absolute inset-0 w-full h-full object-cover object-center"
                   loading="lazy"
                 />

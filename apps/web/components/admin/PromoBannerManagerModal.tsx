@@ -23,6 +23,7 @@ import {
   Info,
 } from "lucide-react";
 import { api, PromoBanner, CategoryItem } from "@/lib/api";
+import { cleanImageUrl } from "@/lib/dishImages";
 
 // Fixed Banner Dimensions: 1200 × 400 px (3:1 aspect ratio) with 10% tolerance
 export const TARGET_BANNER_WIDTH = 1200;
@@ -205,6 +206,8 @@ export default function PromoBannerManagerModal({
   }>({ type: null });
   const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   const bannerFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isImportingUrl, setIsImportingUrl] = useState(false);
+  const [urlImageLoadError, setUrlImageLoadError] = useState(false);
 
   // Editing / Creating State
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
@@ -375,6 +378,47 @@ export default function PromoBannerManagerModal({
     }
   };
 
+  const handleImportUrl = async () => {
+    if (!formData.image_url.trim()) return;
+    const cleaned = cleanImageUrl(formData.image_url);
+    setIsImportingUrl(true);
+    setUrlImageLoadError(false);
+    try {
+      const res = await api.importImageFromUrl(cleaned);
+      setFormData((prev) => ({ ...prev, image_url: res.url }));
+      if (res.width && res.height) {
+        const check = validateBannerDimensions(res.width, res.height);
+        if (check.isValid) {
+          setDimensionStatus({
+            type: "valid",
+            width: check.width,
+            height: check.height,
+            ratio: check.ratio,
+            message: `✅ Dimensions Verified: ${check.width} × ${check.height} px (${check.ratio.toFixed(2)}:1 ratio, within ${check.percentError}% of 1200 × 400 px)`,
+          });
+        } else {
+          setDimensionStatus({
+            type: "invalid",
+            width: check.width,
+            height: check.height,
+            ratio: check.ratio,
+            message: check.error,
+          });
+        }
+      } else {
+        setDimensionStatus({
+          type: "valid",
+          message: "✅ Image link imported and optimized via Cloudinary!",
+        });
+      }
+    } catch (err: any) {
+      alert("Failed to import image: " + (err.message || "Invalid image link"));
+      setUrlImageLoadError(true);
+    } finally {
+      setIsImportingUrl(false);
+    }
+  };
+
   const handleSaveBanner = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title.trim()) {
@@ -519,6 +563,7 @@ export default function PromoBannerManagerModal({
                         <img
                           src={b.image_url}
                           alt={b.title}
+                          referrerPolicy="no-referrer"
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -741,6 +786,9 @@ export default function PromoBannerManagerModal({
                             <img
                               src={formData.image_url}
                               alt="Banner Thumbnail"
+                              referrerPolicy="no-referrer"
+                              onError={() => setUrlImageLoadError(true)}
+                              onLoad={() => setUrlImageLoadError(false)}
                               className="w-full h-full object-cover"
                             />
                           </div>
@@ -848,21 +896,71 @@ export default function PromoBannerManagerModal({
                   )}
 
                   {/* Alternative: Enter URL or Quick Presets */}
-                  <div className="pt-1">
-                    <label className="block text-[11px] font-semibold text-[#7E7465] mb-1">
-                      Or paste direct image URL / pick preset
+                  <div className="pt-2 border-t border-[#E3E0DE]/70">
+                    <label className="block text-[11px] font-bold text-[#5C5346] mb-1">
+                      Or Paste Image / Web Link
                     </label>
-                    <input
-                      type="url"
-                      placeholder="https://... direct image link"
-                      value={formData.image_url}
-                      onChange={(e) => {
-                        setFormData({ ...formData, image_url: e.target.value });
-                        setDimensionStatus({ type: null });
-                        setPendingCropFile(null);
-                      }}
-                      className="w-full px-3 py-1.5 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] focus:outline-none focus:border-[#8C6057] mb-2"
-                    />
+                    <div className="flex gap-2 mb-2">
+                      <input
+                        type="url"
+                        placeholder="Paste any image or webpage link..."
+                        value={formData.image_url}
+                        onChange={(e) => {
+                          const cleaned = cleanImageUrl(e.target.value);
+                          setFormData({ ...formData, image_url: cleaned });
+                          setUrlImageLoadError(false);
+                          setDimensionStatus({ type: null });
+                          setPendingCropFile(null);
+                        }}
+                        className="flex-1 px-3 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] focus:outline-none focus:border-[#8C6057] shadow-2xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleImportUrl}
+                        disabled={isImportingUrl || !formData.image_url.trim()}
+                        className="px-3 py-2 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs disabled:opacity-50 shrink-0 cursor-pointer"
+                        title="Fetch, clean, and convert this link into a permanent Cloudinary CDN image"
+                      >
+                        {isImportingUrl ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Importing...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                            <span>Import & Fix Link</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {/* URL Load Error Warning with One-Click Fix */}
+                    {urlImageLoadError && formData.image_url && (
+                      <div className="rounded-xl border border-amber-300 bg-amber-50 p-2.5 mb-2.5 text-xs text-amber-900 flex items-center justify-between gap-2 shadow-2xs animate-fadeIn">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                          <div className="min-w-0">
+                            <span className="font-bold block text-amber-800">
+                              Image could not be loaded directly
+                            </span>
+                            <span className="text-[10px] text-amber-700 block truncate">
+                              The link may be a webpage or protected by anti-hotlinking.
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleImportUrl}
+                          disabled={isImportingUrl}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#8C6057] hover:bg-[#785149] text-white text-[11px] font-bold shrink-0 transition-colors shadow-2xs"
+                        >
+                          {isImportingUrl ? "Importing..." : "Fix & Import via Cloudinary"}
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="text-[10px] text-[#7E7465] font-semibold mb-1">Quick Sample Presets:</div>
                     <div className="flex flex-wrap gap-1.5">
                       {PRESET_BANNER_IMAGES.map((img) => (
                         <button
@@ -870,6 +968,7 @@ export default function PromoBannerManagerModal({
                           type="button"
                           onClick={() => {
                             setFormData({ ...formData, image_url: img.url });
+                            setUrlImageLoadError(false);
                             setDimensionStatus({ type: null });
                             setPendingCropFile(null);
                           }}
@@ -883,6 +982,7 @@ export default function PromoBannerManagerModal({
                           <img
                             src={img.url}
                             alt={img.name}
+                            referrerPolicy="no-referrer"
                             className="w-5 h-5 rounded-md object-cover shrink-0"
                           />
                           <span className="truncate text-[#5C5346] font-medium">{img.name}</span>
@@ -910,6 +1010,9 @@ export default function PromoBannerManagerModal({
                       <img
                         src={formData.image_url}
                         alt={formData.title || "Banner Preview"}
+                        referrerPolicy="no-referrer"
+                        onError={() => setUrlImageLoadError(true)}
+                        onLoad={() => setUrlImageLoadError(false)}
                         className="absolute inset-0 w-full h-full object-cover"
                       />
                     ) : (
@@ -995,6 +1098,7 @@ export default function PromoBannerManagerModal({
                       <img
                         src={banners[0].image_url}
                         alt="Preview"
+                        referrerPolicy="no-referrer"
                         className="absolute inset-0 w-full h-full object-cover"
                       />
                     )}

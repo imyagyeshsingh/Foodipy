@@ -18,6 +18,7 @@ import {
   Layers,
   ExternalLink,
   AlertCircle,
+  AlertTriangle,
   Eye,
   Utensils,
   Image as ImageIcon,
@@ -34,7 +35,7 @@ import {
 } from "@/lib/api";
 import { InstagramIcon, YoutubeIcon } from "@/components/icons/SocialIcons";
 import { RestaurantSwitcher } from "@/components/RestaurantSwitcher";
-import { getDishFoodImage, SAMPLE_PHOTO_PRESETS, optimizeImageUrl, getCategoryEmoji } from "@/lib/dishImages";
+import { getDishFoodImage, SAMPLE_PHOTO_PRESETS, optimizeImageUrl, getCategoryEmoji, cleanImageUrl } from "@/lib/dishImages";
 import dynamic from "next/dynamic";
 
 const PromoBannerManagerModal = dynamic(
@@ -167,6 +168,28 @@ export default function AdminMenuPage() {
       alert("Photo upload failed: " + (err.message || "Failed to upload photo"));
     } finally {
       setIsUploadingPhoto(false);
+    }
+  };
+
+  const [isImportingDishUrl, setIsImportingDishUrl] = useState(false);
+  const [dishUrlLoadError, setDishUrlLoadError] = useState(false);
+
+  const handleImportDishUrl = async (
+    rawUrl: string,
+    onSuccess: (url: string) => void
+  ) => {
+    if (!rawUrl.trim()) return;
+    const cleaned = cleanImageUrl(rawUrl);
+    setIsImportingDishUrl(true);
+    setDishUrlLoadError(false);
+    try {
+      const res = await api.importImageFromUrl(cleaned);
+      onSuccess(res.url);
+    } catch (err: any) {
+      alert("Failed to import photo from link: " + (err.message || "Invalid link"));
+      setDishUrlLoadError(true);
+    } finally {
+      setIsImportingDishUrl(false);
     }
   };
 
@@ -958,6 +981,7 @@ export default function AdminMenuPage() {
                         <img
                           src={optimizeImageUrl(selectedCat.image_url, 150)}
                           alt={selectedCat.name}
+                          referrerPolicy="no-referrer"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                         />
                       ) : (
@@ -1339,6 +1363,7 @@ export default function AdminMenuPage() {
                           <img
                             src={newCatImageUrl}
                             alt="Category Preview"
+                            referrerPolicy="no-referrer"
                             className="w-10 h-10 rounded-lg object-cover border border-[#E3E0DE]"
                           />
                           <div className="min-w-0">
@@ -1432,6 +1457,7 @@ export default function AdminMenuPage() {
                                 <img
                                   src={cat.image_url}
                                   alt={cat.name}
+                                  referrerPolicy="no-referrer"
                                   className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform"
                                 />
                               ) : (
@@ -1731,6 +1757,9 @@ export default function AdminMenuPage() {
                       <img
                         src={itemPhotoUrl}
                         alt="Dish Preview"
+                        referrerPolicy="no-referrer"
+                        onError={() => setDishUrlLoadError(true)}
+                        onLoad={() => setDishUrlLoadError(false)}
                         className="w-14 h-14 rounded-xl object-cover shrink-0 border border-[#E3E0DE] bg-white shadow-2xs"
                       />
                       <div className="min-w-0">
@@ -1779,23 +1808,76 @@ export default function AdminMenuPage() {
                 {/* Optional Manual URL Accordion */}
                 <details className="mt-2 text-[11px] text-[#7E7465] group">
                   <summary className="cursor-pointer font-semibold hover:text-[#5C5346] select-none">
-                    Or paste direct image URL / use sample presets
+                    Or paste direct image URL or webpage link
                   </summary>
                   <div className="pt-2 space-y-2">
-                    <input
-                      type="url"
-                      placeholder="https://images.unsplash.com/photo-..."
-                      value={itemPhotoUrl}
-                      onChange={(e) => setItemPhotoUrl(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
-                    />
+                    <div className="flex gap-2">
+                      <input
+                        type="url"
+                        placeholder="Paste image or webpage link..."
+                        value={itemPhotoUrl}
+                        onChange={(e) => {
+                          const cleaned = cleanImageUrl(e.target.value);
+                          setItemPhotoUrl(cleaned);
+                          setDishUrlLoadError(false);
+                        }}
+                        className="flex-1 px-3 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleImportDishUrl(itemPhotoUrl, (url) => setItemPhotoUrl(url))}
+                        disabled={isImportingDishUrl || !itemPhotoUrl.trim()}
+                        className="px-3 py-2 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs disabled:opacity-50 shrink-0 cursor-pointer"
+                        title="Fetch, clean and import this photo link into Cloudinary"
+                      >
+                        {isImportingDishUrl ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Importing...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                            <span>Import & Fix</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {dishUrlLoadError && itemPhotoUrl && (
+                      <div className="rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 flex items-center justify-between gap-2 shadow-2xs animate-fadeIn">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                          <div className="min-w-0">
+                            <span className="font-bold block text-amber-800">
+                              Image could not be loaded directly
+                            </span>
+                            <span className="text-[10px] text-amber-700 block truncate">
+                              The link may be a webpage or blocked by anti-hotlinking.
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleImportDishUrl(itemPhotoUrl, (url) => setItemPhotoUrl(url))}
+                          disabled={isImportingDishUrl}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#8C6057] hover:bg-[#785149] text-white text-[11px] font-bold shrink-0 transition-colors shadow-2xs"
+                        >
+                          {isImportingDishUrl ? "Importing..." : "Fix & Import via Cloudinary"}
+                        </button>
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[10px] text-[#7E7465] font-semibold mr-1">Presets:</span>
                       {SAMPLE_PHOTO_PRESETS.map((preset) => (
                         <button
                           key={preset.name}
                           type="button"
-                          onClick={() => setItemPhotoUrl(preset.url)}
+                          onClick={() => {
+                            setItemPhotoUrl(preset.url);
+                            setDishUrlLoadError(false);
+                          }}
                           className="px-2 py-0.5 rounded-lg bg-white hover:bg-[#E3E0DE] border border-[#E3E0DE] text-[10px] font-semibold text-[#5C5346] transition-colors"
                         >
                           {preset.name}
@@ -1955,6 +2037,9 @@ export default function AdminMenuPage() {
                         <img
                           src={mediaUrlInput}
                           alt="Dish Preview"
+                          referrerPolicy="no-referrer"
+                          onError={() => setDishUrlLoadError(true)}
+                          onLoad={() => setDishUrlLoadError(false)}
                           className="w-14 h-14 rounded-xl object-cover shrink-0 border border-[#E3E0DE] bg-white shadow-2xs"
                         />
                         <div className="min-w-0">
@@ -2006,13 +2091,62 @@ export default function AdminMenuPage() {
                       Or paste direct image URL / use sample presets
                     </summary>
                     <div className="pt-2 space-y-2">
-                      <input
-                        type="url"
-                        placeholder="https://images.unsplash.com/... or direct link ending in .jpg/.png"
-                        value={mediaUrlInput}
-                        onChange={(e) => setMediaUrlInput(e.target.value)}
-                        className="w-full px-3.5 py-2 rounded-xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
-                      />
+                      <div className="flex gap-2">
+                        <input
+                          type="url"
+                          placeholder="Paste image or webpage link..."
+                          value={mediaUrlInput}
+                          onChange={(e) => {
+                            const cleaned = cleanImageUrl(e.target.value);
+                            setMediaUrlInput(cleaned);
+                            setDishUrlLoadError(false);
+                          }}
+                          className="flex-1 px-3.5 py-2 rounded-xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleImportDishUrl(mediaUrlInput, (url) => setMediaUrlInput(url))}
+                          disabled={isImportingDishUrl || !mediaUrlInput.trim()}
+                          className="px-3 py-2 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs disabled:opacity-50 shrink-0 cursor-pointer"
+                          title="Fetch, clean and import this photo link into Cloudinary"
+                        >
+                          {isImportingDishUrl ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <span>Importing...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                              <span>Import & Fix</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      {dishUrlLoadError && mediaUrlInput && (
+                        <div className="rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 flex items-center justify-between gap-2 shadow-2xs animate-fadeIn">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                            <div className="min-w-0">
+                              <span className="font-bold block text-amber-800">
+                                Image could not be loaded directly
+                              </span>
+                              <span className="text-[10px] text-amber-700 block truncate">
+                                The link may be a webpage or blocked by anti-hotlinking.
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleImportDishUrl(mediaUrlInput, (url) => setMediaUrlInput(url))}
+                            disabled={isImportingDishUrl}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#8C6057] hover:bg-[#785149] text-white text-[11px] font-bold shrink-0 transition-colors shadow-2xs"
+                          >
+                            {isImportingDishUrl ? "Importing..." : "Fix & Import via Cloudinary"}
+                          </button>
+                        </div>
+                      )}
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[10px] text-[#7E7465] font-semibold mr-1">Presets:</span>
                         {SAMPLE_PHOTO_PRESETS.map((preset) => (

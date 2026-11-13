@@ -168,3 +168,54 @@ export function getDishFoodImage(
 
   return "";
 }
+
+/**
+ * Cleans and sanitizes user-pasted image URLs:
+ * 1. Strips accidental leading characters (e.g. "es.unhttps://..." -> "https://...")
+ * 2. Unwraps Google Image search links (extracts real image from "google.com/imgres?imgurl=...")
+ * 3. Converts Unsplash webpage links ("unsplash.com/photos/...") to direct image URLs
+ */
+export function cleanImageUrl(input: string | null | undefined): string {
+  if (!input) return "";
+  let url = input.trim();
+
+  // 1. Strip accidental leading text before http:// or https://
+  const httpsIdx = url.indexOf("https://");
+  const httpIdx = url.indexOf("http://");
+  if (httpsIdx > 0) {
+    url = url.substring(httpsIdx);
+  } else if (httpIdx > 0 && httpsIdx === -1) {
+    url = url.substring(httpIdx);
+  }
+
+  // 2. Unwrap Google Images redirect links
+  if (url.includes("google.") && url.includes("/imgres")) {
+    try {
+      const parsed = new URL(url);
+      const directImg = parsed.searchParams.get("imgurl");
+      if (directImg) {
+        return decodeURIComponent(directImg);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  // 3. Convert Unsplash photo page links to direct image CDN links
+  if (url.includes("unsplash.com/photos/")) {
+    try {
+      const parsed = new URL(url);
+      const segments = parsed.pathname.split("/").filter(Boolean);
+      const lastSegment = segments[segments.length - 1];
+      if (lastSegment) {
+        const parts = lastSegment.split("-");
+        const photoId = parts[parts.length - 1] || lastSegment;
+        return `https://images.unsplash.com/photo-${photoId}?auto=format&fit=crop&w=1200&q=80`;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return url;
+}
