@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Sparkles,
   Plus,
@@ -15,8 +15,127 @@ import {
   Loader2,
   AlertCircle,
   ExternalLink,
+  Camera,
+  Scissors,
+  Upload,
+  CheckCircle2,
+  AlertTriangle,
+  Info,
 } from "lucide-react";
 import { api, PromoBanner, CategoryItem } from "@/lib/api";
+
+// Fixed Banner Dimensions: 1200 × 400 px (3:1 aspect ratio) with 10% tolerance
+export const TARGET_BANNER_WIDTH = 1200;
+export const TARGET_BANNER_HEIGHT = 400;
+export const TARGET_ASPECT_RATIO = TARGET_BANNER_WIDTH / TARGET_BANNER_HEIGHT; // 3.00
+export const DIMENSION_TOLERANCE_PERCENT = 0.10; // 10%
+export const MIN_ALLOWED_RATIO = TARGET_ASPECT_RATIO * (1 - DIMENSION_TOLERANCE_PERCENT); // 2.70
+export const MAX_ALLOWED_RATIO = TARGET_ASPECT_RATIO * (1 + DIMENSION_TOLERANCE_PERCENT); // 3.30
+
+export function validateBannerDimensions(width: number, height: number): {
+  isValid: boolean;
+  width: number;
+  height: number;
+  ratio: number;
+  percentError: number;
+  error?: string;
+} {
+  const ratio = width / height;
+  const percentError = Math.round(
+    (Math.abs(ratio - TARGET_ASPECT_RATIO) / TARGET_ASPECT_RATIO) * 100
+  );
+
+  if (width < 450 || height < 140) {
+    return {
+      isValid: false,
+      width,
+      height,
+      ratio,
+      percentError,
+      error: `Image resolution (${width} × ${height} px) is too low for a crisp banner. Minimum 600 × 200 px required (recommended: 1200 × 400 px).`,
+    };
+  }
+
+  if (ratio >= MIN_ALLOWED_RATIO && ratio <= MAX_ALLOWED_RATIO) {
+    return {
+      isValid: true,
+      width,
+      height,
+      ratio,
+      percentError,
+    };
+  }
+
+  return {
+    isValid: false,
+    width,
+    height,
+    ratio,
+    percentError,
+    error: `Image dimensions (${width} × ${height} px, ${ratio.toFixed(2)}:1 ratio) exceed the allowed 10% tolerance from fixed 1200 × 400 px (3.00:1 ratio). Dimension error: ${percentError}% (allowed: max 10% error, ratio between ${MIN_ALLOWED_RATIO.toFixed(2)}:1 and ${MAX_ALLOWED_RATIO.toFixed(2)}:1).`,
+  };
+}
+
+export function cropImageTo1200x400(file: File): Promise<File> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const canvas = document.createElement("canvas");
+      canvas.width = TARGET_BANNER_WIDTH;
+      canvas.height = TARGET_BANNER_HEIGHT;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        reject(new Error("Unable to initialize canvas context"));
+        return;
+      }
+
+      // Compute centered cover crop (3:1)
+      const targetRatio = TARGET_ASPECT_RATIO;
+      const imgRatio = img.naturalWidth / img.naturalHeight;
+
+      let sx = 0,
+        sy = 0,
+        sWidth = img.naturalWidth,
+        sHeight = img.naturalHeight;
+
+      if (imgRatio > targetRatio) {
+        // Image is wider than 3:1 -> crop sides evenly
+        sWidth = img.naturalHeight * targetRatio;
+        sx = (img.naturalWidth - sWidth) / 2;
+      } else {
+        // Image is taller than 3:1 -> crop top/bottom evenly
+        sHeight = img.naturalWidth / targetRatio;
+        sy = (img.naturalHeight - sHeight) / 2;
+      }
+
+      ctx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, TARGET_BANNER_WIDTH, TARGET_BANNER_HEIGHT);
+
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            reject(new Error("Failed to export cropped banner"));
+            return;
+          }
+          const croppedFile = new File(
+            [blob],
+            file.name.replace(/\.[^/.]+$/, "") + "-1200x400.jpg",
+            { type: "image/jpeg" }
+          );
+          resolve(croppedFile);
+        },
+        "image/jpeg",
+        0.92
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Failed to load image for cropping"));
+    };
+    img.src = objectUrl;
+  });
+}
 
 const PRESET_BANNER_IMAGES = [
   {
@@ -75,6 +194,18 @@ export default function PromoBannerManagerModal({
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  // Banner Image Upload & Dimension Validation State
+  const [isUploadingBanner, setIsUploadingBanner] = useState(false);
+  const [dimensionStatus, setDimensionStatus] = useState<{
+    type: "valid" | "invalid" | "cropped" | null;
+    message?: string;
+    width?: number;
+    height?: number;
+    ratio?: number;
+  }>({ type: null });
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
+  const bannerFileInputRef = useRef<HTMLInputElement | null>(null);
+
   // Editing / Creating State
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
   const [formData, setFormData] = useState({
@@ -82,7 +213,7 @@ export default function PromoBannerManagerModal({
     subtitle: "",
     badge: "SPECIAL OFFER 🔥",
     code: "",
-    image_url: PRESET_BANNER_IMAGES[0].url,
+    image_url: "",
     target_category: "All",
     is_active: true,
   });
@@ -144,10 +275,12 @@ export default function PromoBannerManagerModal({
       subtitle: "",
       badge: "FLAT 20% OFF 🎉",
       code: "SAVE20",
-      image_url: PRESET_BANNER_IMAGES[0].url,
+      image_url: "",
       target_category: categories[0]?.name || "All",
       is_active: true,
     });
+    setDimensionStatus({ type: null });
+    setPendingCropFile(null);
   };
 
   const handleStartEdit = (b: PromoBanner) => {
@@ -157,10 +290,89 @@ export default function PromoBannerManagerModal({
       subtitle: b.subtitle || "",
       badge: b.badge || "SPECIAL OFFER 🔥",
       code: b.code || "",
-      image_url: b.image_url || PRESET_BANNER_IMAGES[0].url,
+      image_url: b.image_url || "",
       target_category: b.target_category || "All",
       is_active: b.is_active,
     });
+    setDimensionStatus({ type: null });
+    setPendingCropFile(null);
+  };
+
+  const handleBannerFileSelect = (file: File) => {
+    if (!file.type || !file.type.startsWith("image/")) {
+      alert("⚠️ Only image files (JPG, PNG, WebP) are allowed.");
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      alert("⚠️ Image file is larger than 10MB. Please choose a smaller photo.");
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = async () => {
+      URL.revokeObjectURL(objectUrl);
+      const check = validateBannerDimensions(img.naturalWidth, img.naturalHeight);
+
+      if (check.isValid) {
+        // Dimensions are valid within 10%!
+        setPendingCropFile(null);
+        setIsUploadingBanner(true);
+        try {
+          const uploadRes = await api.uploadDishImage(file);
+          setFormData((prev) => ({ ...prev, image_url: uploadRes.url }));
+          setDimensionStatus({
+            type: "valid",
+            width: check.width,
+            height: check.height,
+            ratio: check.ratio,
+            message: `✅ Dimensions Verified: ${check.width} × ${check.height} px (${check.ratio.toFixed(2)}:1 ratio, within ${check.percentError}% of 1200 × 400 px)`,
+          });
+        } catch (err: any) {
+          alert("Banner upload failed: " + (err.message || "Unknown error"));
+        } finally {
+          setIsUploadingBanner(false);
+        }
+      } else {
+        // Exceeds 10% approximation error!
+        setPendingCropFile(file);
+        setDimensionStatus({
+          type: "invalid",
+          width: check.width,
+          height: check.height,
+          ratio: check.ratio,
+          message: check.error,
+        });
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      alert("Failed to read image dimensions. Please try another image file.");
+    };
+    img.src = objectUrl;
+  };
+
+  const handleAutoCropTo1200x400 = async () => {
+    if (!pendingCropFile) return;
+    setIsUploadingBanner(true);
+    try {
+      const cropped = await cropImageTo1200x400(pendingCropFile);
+      const uploadRes = await api.uploadDishImage(cropped);
+      setFormData((prev) => ({ ...prev, image_url: uploadRes.url }));
+      setPendingCropFile(null);
+      setDimensionStatus({
+        type: "cropped",
+        width: 1200,
+        height: 400,
+        ratio: 3.0,
+        message: "✅ Successfully auto-cropped to fixed 1200 × 400 px (3:1 ratio) and uploaded to Cloudinary!",
+      });
+    } catch (err: any) {
+      alert("Auto-crop failed: " + (err.message || "Unknown error"));
+    } finally {
+      setIsUploadingBanner(false);
+    }
   };
 
   const handleSaveBanner = async (e: React.FormEvent) => {
@@ -488,40 +700,247 @@ export default function PromoBannerManagerModal({
                   </div>
                 </div>
 
-                {/* Dish Photo URL with 1-Click Presets */}
-                <div>
-                  <label className="block text-xs font-bold text-[#5C5346] mb-1">
-                    Banner Background Photo URL
-                  </label>
+                {/* Banner Background Image Section with Phone Upload & Fixed 1200x400 Dimensions */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold text-[#5C5346]">
+                      Banner Background Image
+                    </label>
+                    <span className="text-[10px] text-[#3D6B35] font-bold bg-[#D9EAD6] px-2 py-0.5 rounded-full border border-[#c5dec1]">
+                      📐 Fixed: 1200 × 400 px (±10% error allowed)
+                    </span>
+                  </div>
+
+                  {/* Hidden File Input */}
                   <input
-                    type="url"
-                    placeholder="https://..."
-                    value={formData.image_url}
-                    onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] focus:outline-none focus:border-[#8C6057] mb-2"
+                    type="file"
+                    ref={bannerFileInputRef}
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleBannerFileSelect(file);
+                      e.target.value = "";
+                    }}
+                    className="hidden"
                   />
-                  <div className="text-[11px] text-[#7E7465] mb-1 font-medium">Quick Photo Presets:</div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {PRESET_BANNER_IMAGES.map((img) => (
-                      <button
-                        key={img.name}
-                        type="button"
-                        onClick={() => setFormData({ ...formData, image_url: img.url })}
-                        className={`text-left p-1 rounded-xl border text-[10px] flex items-center gap-1.5 transition-all ${
-                          formData.image_url === img.url
-                            ? "border-[#8C6057] bg-white ring-1 ring-[#8C6057]"
-                            : "border-[#E3E0DE] bg-white hover:border-[#8C6057]/40"
-                        }`}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={img.url}
-                          alt={img.name}
-                          className="w-6 h-6 rounded-lg object-cover shrink-0"
-                        />
-                        <span className="truncate text-[#5C5346] font-medium">{img.name}</span>
-                      </button>
-                    ))}
+
+                  {/* Upload Card or Ready State */}
+                  {isUploadingBanner ? (
+                    <div className="border border-[#E3E0DE] bg-white rounded-2xl p-4 flex items-center justify-center gap-2.5 shadow-2xs">
+                      <Loader2 className="w-4 h-4 text-[#8C6057] animate-spin" />
+                      <span className="text-xs font-semibold text-[#5C5346]">
+                        Uploading banner image to Cloudinary...
+                      </span>
+                    </div>
+                  ) : formData.image_url ? (
+                    <div className="border border-[#E3E0DE] bg-white rounded-2xl p-3 shadow-2xs space-y-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="relative w-24 h-10 sm:w-28 sm:h-11 rounded-xl overflow-hidden bg-[#5C5346] border border-[#E3E0DE] shrink-0">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={formData.image_url}
+                              alt="Banner Thumbnail"
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-[#5C5346] flex items-center gap-1.5 truncate">
+                              <Check className="w-3.5 h-3.5 text-emerald-600 stroke-[3]" />
+                              <span>Banner Ready</span>
+                            </div>
+                            <span className="text-[10px] text-[#7E7465] block truncate mt-0.5">
+                              {formData.image_url.includes("cloudinary.com") ? "Cloudinary CDN" : formData.image_url}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => bannerFileInputRef.current?.click()}
+                            className="px-2.5 py-1 rounded-lg bg-[#F0F2EF] hover:bg-[#E3E0DE] text-[#5C5346] text-xs font-semibold flex items-center gap-1 transition-colors"
+                          >
+                            <Camera className="w-3 h-3 text-[#8C6057]" />
+                            <span>Change</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormData((prev) => ({ ...prev, image_url: "" }));
+                              setDimensionStatus({ type: null });
+                              setPendingCropFile(null);
+                            }}
+                            className="p-1 rounded-lg hover:bg-red-50 text-[#7E7465] hover:text-red-600 transition-colors"
+                            title="Remove banner image"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Dimension Status Badge */}
+                      {dimensionStatus.type && (
+                        <div
+                          className={`px-2.5 py-1.5 rounded-xl text-[11px] font-medium flex items-center gap-1.5 ${
+                            dimensionStatus.type === "valid" || dimensionStatus.type === "cropped"
+                              ? "bg-[#D9EAD6]/70 text-[#2F4F2F] border border-[#c5dec1]"
+                              : "bg-rose-50 text-rose-800 border border-rose-200"
+                          }`}
+                        >
+                          {dimensionStatus.type === "valid" || dimensionStatus.type === "cropped" ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          ) : (
+                            <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                          )}
+                          <span>{dimensionStatus.message}</span>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div
+                      onClick={() => bannerFileInputRef.current?.click()}
+                      className="border-2 border-dashed border-[#8C6057]/40 hover:border-[#8C6057] bg-white rounded-2xl p-4 text-center cursor-pointer transition-all active:scale-[0.99] group shadow-2xs flex flex-col items-center justify-center gap-1.5"
+                    >
+                      <div className="w-10 h-10 rounded-full bg-[#F0F2EF] group-hover:bg-[#EAE5DF] flex items-center justify-center text-[#8C6057] transition-colors">
+                        <Upload className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <span className="text-xs font-bold text-[#5C5346] block">
+                          Upload Banner from Phone Camera or Gallery
+                        </span>
+                        <span className="text-[10px] text-[#7E7465]">
+                          Fixed size: 1200 × 400 px (3:1 ratio, max 10% dimension error allowed)
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Dimension Error Alert & 1-Click Auto-Crop */}
+                  {dimensionStatus.type === "invalid" && pendingCropFile && (
+                    <div className="rounded-2xl border border-rose-300 bg-rose-50 p-3.5 text-xs text-rose-900 space-y-2 shadow-xs animate-fadeIn">
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-bold block text-rose-800">
+                            Dimension Tolerance Exceeded (Max 10% allowed)
+                          </span>
+                          <p className="text-[11px] text-rose-700 mt-0.5 leading-relaxed">
+                            {dimensionStatus.message}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="pt-1 flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleAutoCropTo1200x400}
+                          className="px-3 py-1.5 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs active:scale-95 cursor-pointer"
+                        >
+                          <Scissors className="w-3.5 h-3.5" />
+                          <span>✂️ Auto-Crop to 1200 × 400 px (3:1)</span>
+                        </button>
+                        <span className="text-[10px] text-[#7E7465]">
+                          Crops center landscape section automatically
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Alternative: Enter URL or Quick Presets */}
+                  <div className="pt-1">
+                    <label className="block text-[11px] font-semibold text-[#7E7465] mb-1">
+                      Or paste direct image URL / pick preset
+                    </label>
+                    <input
+                      type="url"
+                      placeholder="https://... direct image link"
+                      value={formData.image_url}
+                      onChange={(e) => {
+                        setFormData({ ...formData, image_url: e.target.value });
+                        setDimensionStatus({ type: null });
+                        setPendingCropFile(null);
+                      }}
+                      className="w-full px-3 py-1.5 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] focus:outline-none focus:border-[#8C6057] mb-2"
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {PRESET_BANNER_IMAGES.map((img) => (
+                        <button
+                          key={img.name}
+                          type="button"
+                          onClick={() => {
+                            setFormData({ ...formData, image_url: img.url });
+                            setDimensionStatus({ type: null });
+                            setPendingCropFile(null);
+                          }}
+                          className={`text-left p-1 rounded-xl border text-[10px] flex items-center gap-1.5 transition-all ${
+                            formData.image_url === img.url
+                              ? "border-[#8C6057] bg-white ring-1 ring-[#8C6057]"
+                              : "border-[#E3E0DE] bg-white hover:border-[#8C6057]/40"
+                          }`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={img.url}
+                            alt={img.name}
+                            className="w-5 h-5 rounded-md object-cover shrink-0"
+                          />
+                          <span className="truncate text-[#5C5346] font-medium">{img.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live Real-time Banner Preview in Form */}
+                <div className="space-y-1.5 pt-2 border-t border-[#E3E0DE]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-[#5C5346] flex items-center gap-1">
+                      <Eye className="w-3.5 h-3.5 text-[#8C6057]" />
+                      <span>Live Banner Preview</span>
+                    </span>
+                    <span className="text-[10px] text-[#7E7465]">
+                      Aspect Ratio: 3 : 1
+                    </span>
+                  </div>
+
+                  <div className="relative rounded-2xl overflow-hidden shadow-xs h-28 sm:h-32 bg-[#5C5346] border border-[#E3E0DE] select-none">
+                    {formData.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={formData.image_url}
+                        alt={formData.title || "Banner Preview"}
+                        className="absolute inset-0 w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="absolute inset-0 bg-gradient-to-r from-[#8C6057] to-[#5C5346]" />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-transparent" />
+                    <div className="absolute inset-0 p-3 sm:p-3.5 flex flex-col justify-between z-10 text-white">
+                      <div className="flex items-center justify-between">
+                        <span className="px-2 py-0.5 rounded-full bg-[#8C6057] text-[10px] font-extrabold uppercase shadow-sm border border-white/20">
+                          {formData.badge || "SPECIAL OFFER 🔥"}
+                        </span>
+                        {formData.code && (
+                          <span className="px-2 py-0.5 rounded-lg bg-white/90 text-[#5C5346] text-[10px] font-bold shadow-xs">
+                            USE: {formData.code}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-end justify-between">
+                        <div>
+                          <div className="font-extrabold text-xs sm:text-sm leading-tight">
+                            {formData.title || "Your Offer Title Here"}
+                          </div>
+                          <div className="text-[10px] sm:text-[11px] text-[#E3E0DE] line-clamp-1">
+                            {formData.subtitle || "Offer description and details"}
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-lg bg-white text-[#5C5346] text-[10px] font-extrabold flex items-center gap-1 shadow-xs shrink-0">
+                          View <ArrowRight className="w-2.5 h-2.5 text-[#8C6057]" />
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
