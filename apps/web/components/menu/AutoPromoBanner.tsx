@@ -7,11 +7,13 @@ import { PromoBanner } from "@/lib/api";
 interface AutoPromoBannerProps {
   banners?: PromoBanner[];
   onSelectCategory?: (categoryName: string) => void;
+  className?: string;
 }
 
 export default function AutoPromoBanner({
   banners = [],
   onSelectCategory,
+  className = "",
 }: AutoPromoBannerProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -88,7 +90,7 @@ export default function AutoPromoBanner({
   return (
     <div
       id="auto-sliding-promo-banner"
-      className="relative w-full rounded-2xl overflow-hidden shadow-sm border border-[#E3E0DE] bg-[#5C5346] select-none my-3"
+      className={`relative w-full rounded-2xl overflow-hidden shadow-xs border border-[#E3E0DE] bg-[#5C5346] select-none my-1.5 sm:my-2 ${className}`}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
@@ -104,7 +106,7 @@ export default function AutoPromoBanner({
           return (
             <div
               key={banner.id || idx}
-              className="w-full flex-shrink-0 relative h-32 sm:h-36 overflow-hidden cursor-pointer"
+              className="w-full flex-shrink-0 relative h-28 sm:h-36 overflow-hidden cursor-pointer"
               onClick={() => {
                 if (banner.target_category && onSelectCategory) {
                   onSelectCategory(banner.target_category);

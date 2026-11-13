@@ -340,6 +340,7 @@ function OnDemandCategorySection({
   isSearching,
   isActiveCategory,
   feedbackMap,
+  hasBanners = false,
   onSelectDish,
 }: {
   category: PublicCategoryWithItems;
@@ -347,6 +348,7 @@ function OnDemandCategorySection({
   isSearching: boolean;
   isActiveCategory: boolean;
   feedbackMap: Record<string, ItemAggregateFeedback>;
+  hasBanners?: boolean;
   onSelectDish: (item: PublicMenuItem) => void;
 }) {
   // Amazon/Flipkart pattern: render first 2 categories immediately; others lazy-render on approach
@@ -390,7 +392,7 @@ function OnDemandCategorySection({
     <section
       id={`category-${category.id}`}
       ref={containerRef}
-      className="scroll-mt-60"
+      className={hasBanners ? "scroll-mt-56 sm:scroll-mt-60" : "scroll-mt-32 sm:scroll-mt-36"}
     >
       <h2 className="text-sm font-bold text-[#5C5346] tracking-tight mb-3 flex items-center gap-1.5">
         <span>{getCategoryEmoji(category.name)}</span>
@@ -491,6 +493,49 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [dietaryFilter, setDietaryFilter] = useState<string>("ALL");
   const [activeOrderToken, setActiveOrderToken] = useState<string | null>(null);
+
+  // Directional Scroll & Sticky Navigation for Phone
+  const [scrollDirection, setScrollDirection] = useState<"up" | "down">("up");
+  const [isScrolled, setIsScrolled] = useState(false);
+  const lastScrollYRef = useRef(0);
+
+  useEffect(() => {
+    let ticking = false;
+
+    const handleScroll = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          const currentY = window.scrollY || window.pageYOffset || 0;
+          const prevY = lastScrollYRef.current;
+          const diff = currentY - prevY;
+
+          // At top of page, full header in normal flow
+          if (currentY <= 40) {
+            setIsScrolled(false);
+            setScrollDirection("up");
+          } else {
+            setIsScrolled(true);
+            // Require 8px delta to prevent touch bounce / jitter
+            if (Math.abs(diff) > 8) {
+              setScrollDirection(diff > 0 ? "down" : "up");
+            }
+          }
+
+          lastScrollYRef.current = currentY;
+          ticking = false;
+        });
+        ticking = true;
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  const showSearchSticky = !isScrolled || scrollDirection === "up" || searchQuery.trim().length > 0;
+  const hasActiveBanners = Boolean(
+    menuData?.banners && menuData.banners.filter((b) => b.is_active).length > 0
+  );
 
   useEffect(() => {
     if (typeof window !== "undefined" && qrToken) {
@@ -740,100 +785,112 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
         </div>
       )}
 
-      {/* Top Header */}
-      <header className="sticky top-0 z-30 w-full max-w-md md:max-w-2xl lg:max-w-3xl mx-auto backdrop-blur-md bg-[#F0F2EF]/94 border-b border-[#E3E0DE] px-4 py-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-[#D9EAD6] border border-[#D9EAD6] flex items-center justify-center text-[#5C5346] shadow-sm">
-              <ChefHat className="w-5 h-5 text-[#5C5346]" />
-            </div>
-            <div>
-              <h1 className="font-bold text-sm text-[#5C5346] tracking-tight line-clamp-1">
-                {tableContext.restaurant_name}
-              </h1>
-              <span className="text-[11px] text-[#7E7465] flex items-center gap-1.5 font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#3D6B35] animate-pulse" />
-                {tableContext.table_number.toLowerCase().startsWith("table")
-                  ? tableContext.table_number
-                  : `Table ${tableContext.table_number}`}{" "}
-                &bull; Dine In 🌿
-              </span>
-            </div>
+      {/* Top Cafe Header (in document flow - scrolls off naturally on phone so menu has full focus) */}
+      <header className="w-full max-w-md md:max-w-2xl lg:max-w-3xl mx-auto px-4 pt-3 pb-2 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-2xl bg-[#D9EAD6] border border-[#D9EAD6] flex items-center justify-center text-[#5C5346] shadow-xs">
+            <ChefHat className="w-5 h-5 text-[#5C5346]" />
           </div>
-
-          {/* Header Action Badges */}
-          <div className="flex items-center gap-1.5">
-            {activeOrderToken && (
-              <Link
-                href={`/orders/${activeOrderToken}`}
-                className="px-3 py-1 rounded-full bg-[#8C6057]/15 hover:bg-[#8C6057]/25 border border-[#8C6057]/30 text-[#8C6057] text-xs font-semibold flex items-center gap-1.5 transition-colors active:scale-95"
-              >
-                <Clock className="w-3.5 h-3.5" />
-                <span>My Order</span>
-              </Link>
-            )}
-
-            {/* Quick Call Waiter Button */}
-            <button
-              id="call-waiter-btn"
-              onClick={() =>
-                triggerServiceAlert(
-                  `🛎️ Waiter called for ${
-                    tableContext.table_number.toLowerCase().startsWith("table")
-                      ? tableContext.table_number
-                      : `Table ${tableContext.table_number}`
-                  }! Someone will be right over.`
-                )
-              }
-              className="p-2 rounded-full bg-white hover:bg-[#E3E0DE]/50 border border-[#E3E0DE] text-[#5C5346] hover:text-[#8C6057] transition-colors active:scale-95 shadow-sm"
-              title="Call Waiter"
-            >
-              <Bell className="w-4 h-4" />
-            </button>
-
-            {/* Quick Water Request Button */}
-            <button
-              id="request-water-btn"
-              onClick={() =>
-                triggerServiceAlert(
-                  `💧 Fresh water refill requested for ${
-                    tableContext.table_number.toLowerCase().startsWith("table")
-                      ? tableContext.table_number
-                      : `Table ${tableContext.table_number}`
-                  }!`
-                )
-              }
-              className="p-2 rounded-full bg-white hover:bg-[#E3E0DE]/50 border border-[#E3E0DE] text-[#5C5346] hover:text-[#3D6B35] transition-colors active:scale-95 shadow-sm"
-              title="Request Water"
-            >
-              <Droplets className="w-4 h-4" />
-            </button>
+          <div>
+            <h1 className="font-bold text-sm text-[#5C5346] tracking-tight line-clamp-1">
+              {tableContext.restaurant_name}
+            </h1>
+            <span className="text-[11px] text-[#7E7465] flex items-center gap-1.5 font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#3D6B35] animate-pulse" />
+              {tableContext.table_number.toLowerCase().startsWith("table")
+                ? tableContext.table_number
+                : `Table ${tableContext.table_number}`}{" "}
+              &bull; Dine In 🌿
+            </span>
           </div>
         </div>
 
-        {/* Search Bar with Instant Clear Button */}
-        <div className="mt-3 relative">
-          <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7E7465]" />
-          <input
-            id="menu-search-input"
-            type="text"
-            placeholder="Search pizza, pasta, shakes, desserts... ☕🍕"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-9 py-2.5 rounded-2xl bg-white border border-[#E3E0DE] text-sm sm:text-xs text-[#5C5346] placeholder-[#9E9486] focus:outline-none focus:border-[#8C6057] transition-colors shadow-sm"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery("")}
-              className="w-6 h-6 rounded-full bg-[#E3E0DE] hover:bg-[#CBC6C2] text-[#5C5346] absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center justify-center transition-colors text-xs"
-              title="Clear search"
+        {/* Header Action Badges */}
+        <div className="flex items-center gap-1.5">
+          {activeOrderToken && (
+            <Link
+              href={`/orders/${activeOrderToken}`}
+              className="px-3 py-1 rounded-full bg-[#8C6057]/15 hover:bg-[#8C6057]/25 border border-[#8C6057]/30 text-[#8C6057] text-xs font-semibold flex items-center gap-1.5 transition-colors active:scale-95"
             >
-              <X className="w-3 h-3" />
-            </button>
+              <Clock className="w-3.5 h-3.5" />
+              <span>My Order</span>
+            </Link>
           )}
+
+          {/* Quick Call Waiter Button */}
+          <button
+            id="call-waiter-btn"
+            onClick={() =>
+              triggerServiceAlert(
+                `🛎️ Waiter called for ${
+                  tableContext.table_number.toLowerCase().startsWith("table")
+                    ? tableContext.table_number
+                    : `Table ${tableContext.table_number}`
+                }! Someone will be right over.`
+              )
+            }
+            className="p-2 rounded-full bg-white hover:bg-[#E3E0DE]/50 border border-[#E3E0DE] text-[#5C5346] hover:text-[#8C6057] transition-colors active:scale-95 shadow-xs"
+            title="Call Waiter"
+          >
+            <Bell className="w-4 h-4" />
+          </button>
+
+          {/* Quick Water Request Button */}
+          <button
+            id="request-water-btn"
+            onClick={() =>
+              triggerServiceAlert(
+                `💧 Fresh water refill requested for ${
+                  tableContext.table_number.toLowerCase().startsWith("table")
+                    ? tableContext.table_number
+                    : `Table ${tableContext.table_number}`
+                }!`
+              )
+            }
+            className="p-2 rounded-full bg-white hover:bg-[#E3E0DE]/50 border border-[#E3E0DE] text-[#5C5346] hover:text-[#3D6B35] transition-colors active:scale-95 shadow-xs"
+            title="Request Water"
+          >
+            <Droplets className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* Direction-Aware Sticky Menu Navigation & Search Header */}
+      <section
+        id="sticky-menu-nav-container"
+        className="sticky top-0 z-30 w-full max-w-md md:max-w-2xl lg:max-w-3xl mx-auto backdrop-blur-md bg-[#F0F2EF]/96 border-b border-[#E3E0DE] px-4 transition-all duration-300"
+      >
+        {/* Search Bar - Hidden when scrolling down, reveals FIRST at top when scrolling up */}
+        <div
+          className={`transition-all duration-300 ease-in-out ${
+            showSearchSticky
+              ? "max-h-16 opacity-100 translate-y-0 pt-2 pb-1.5"
+              : "max-h-0 opacity-0 -translate-y-2 pointer-events-none overflow-hidden m-0 p-0"
+          }`}
+        >
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7E7465]" />
+            <input
+              id="menu-search-input"
+              type="text"
+              placeholder="Search pizza, pasta, shakes, desserts... ☕🍕"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-9 py-2 sm:py-2.5 rounded-2xl bg-white border border-[#E3E0DE] text-sm sm:text-xs text-[#5C5346] placeholder-[#9E9486] focus:outline-none focus:border-[#8C6057] transition-colors shadow-xs"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="w-6 h-6 rounded-full bg-[#E3E0DE] hover:bg-[#CBC6C2] text-[#5C5346] absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center justify-center transition-colors text-xs"
+                title="Clear search"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Auto-Sliding Promo & Offer Banners (Cafe Owner Managed) */}
+        {/* Auto-Sliding Promo & Offer Banners (Sticky at top when scrolling down) */}
         {!searchQuery && (
           <AutoPromoBanner
             banners={menuData?.banners}
@@ -854,7 +911,7 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
         )}
 
         {/* Dietary Filter Pills */}
-        <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto no-scrollbar py-0.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
           {[
             { id: "ALL", label: "✨ All Menu" },
             { id: "VEGETARIAN", label: "🟢 Veg Only" },
@@ -865,85 +922,86 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
             <button
               key={tab.id}
               onClick={() => setDietaryFilter(tab.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex-shrink-0 transition-all active:scale-95 ${
+              className={`px-3 py-1 rounded-full text-xs font-bold flex-shrink-0 transition-all active:scale-95 ${
                 dietaryFilter === tab.id
-                  ? "bg-[#5C5346] text-white shadow-sm"
-                  : "bg-white text-[#7E7465] hover:text-[#5C5346] border border-[#E3E0DE] shadow-xs"
+                  ? "bg-[#5C5346] text-white shadow-xs"
+                  : "bg-white text-[#7E7465] hover:text-[#5C5346] border border-[#E3E0DE] shadow-2xs"
               }`}
             >
               {tab.label}
             </button>
           ))}
         </div>
-      </header>
 
-      {/* Category Food Image Rail (Zomato-Style) */}
-      {!isSearching && (
-        <nav
-          aria-label="Food Categories"
-          className="sticky top-[148px] z-20 w-full max-w-md md:max-w-2xl lg:max-w-3xl mx-auto backdrop-blur-md bg-[#F0F2EF]/96 border-b border-[#E3E0DE] px-4 py-2.5"
-        >
-          <div className="flex items-center gap-4 overflow-x-auto no-scrollbar py-0.5 scroll-smooth">
-            {menuData?.categories.map((category) => {
-              const isActive = activeCategoryId === category.id;
-              const imageUrl = getCategoryFoodImage(category);
-              const shortName = getCategoryShortName(category.name);
+        {/* Category Food Image Rail (Zomato/Swiggy-Style) */}
+        {!isSearching && (
+          <nav
+            aria-label="Food Categories"
+            className="pt-1.5 pb-2 border-t border-[#E3E0DE]/60 mt-1"
+          >
+            <div className="flex items-center gap-3.5 overflow-x-auto no-scrollbar py-0.5 scroll-smooth">
+              {menuData?.categories.map((category) => {
+                const isActive = activeCategoryId === category.id;
+                const imageUrl = getCategoryFoodImage(category);
+                const shortName = getCategoryShortName(category.name);
 
-              return (
-                <a
-                  key={category.id}
-                  href={`#category-${category.id}`}
-                  onClick={(e) => {
-                    setActiveCategoryId(category.id);
-                    const el = document.getElementById(`category-${category.id}`);
-                    if (el) {
-                      e.preventDefault();
-                      el.scrollIntoView({ behavior: "smooth", block: "start" });
-                    }
-                  }}
-                  className="flex flex-col items-center flex-shrink-0 group focus:outline-none transition-all active:scale-95 cursor-pointer"
-                >
-                  {/* Circular Food Photo */}
-                  <div
-                    className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden transition-all duration-200 bg-white shadow-xs ${
-                      isActive
-                        ? "ring-2 ring-[#8C6057] ring-offset-2 ring-offset-[#F0F2EF] scale-105 shadow-md"
-                        : "border border-[#E3E0DE] group-hover:border-[#8C6057]/60 group-hover:scale-102"
-                    }`}
+                return (
+                  <a
+                    key={category.id}
+                    href={`#category-${category.id}`}
+                    onClick={(e) => {
+                      setActiveCategoryId(category.id);
+                      const el = document.getElementById(`category-${category.id}`);
+                      if (el) {
+                        e.preventDefault();
+                        el.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }
+                    }}
+                    className="flex flex-col items-center flex-shrink-0 group focus:outline-none transition-all active:scale-95 cursor-pointer"
                   >
-                    <img
-                      src={imageUrl}
-                      alt={category.name}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
-                      loading="lazy"
-                      onError={(e) => {
-                        e.currentTarget.onerror = null;
-                        e.currentTarget.src = "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=300&auto=format&fit=crop&q=80";
-                      }}
-                    />
-                    {isActive && (
-                      <div className="absolute inset-0 bg-[#8C6057]/10 pointer-events-none" />
-                    )}
-                  </div>
+                    {/* Circular Food Photo */}
+                    <div
+                      className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden transition-all duration-200 bg-white shadow-2xs ${
+                        isActive
+                          ? "ring-2 ring-[#8C6057] ring-offset-2 ring-offset-[#F0F2EF] scale-105 shadow-xs"
+                          : "border border-[#E3E0DE] group-hover:border-[#8C6057]/60 group-hover:scale-102"
+                      }`}
+                    >
+                      <img
+                        src={imageUrl}
+                        alt={category.name}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src =
+                            "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=300&auto=format&fit=crop&q=80";
+                        }}
+                      />
+                      {isActive && (
+                        <div className="absolute inset-0 bg-[#8C6057]/10 pointer-events-none" />
+                      )}
+                    </div>
 
-                  {/* Short Name Below */}
-                  <span
-                    className={`mt-1.5 text-[11px] text-center max-w-[68px] truncate leading-tight transition-colors ${
-                      isActive
-                        ? "text-[#8C6057] font-extrabold"
-                        : "text-[#5C5346] font-semibold group-hover:text-[#8C6057]"
-                    }`}
-                    title={category.name}
-                  >
-                    {shortName}
-                  </span>
-                </a>
-              );
-            })}
-          </div>
-        </nav>
-      )}
+                    {/* Short Name Below */}
+                    <span
+                      className={`mt-1 text-[10.5px] sm:text-[11px] text-center max-w-[62px] truncate leading-tight transition-colors ${
+                        isActive
+                          ? "text-[#8C6057] font-extrabold"
+                          : "text-[#5C5346] font-semibold group-hover:text-[#8C6057]"
+                      }`}
+                      title={category.name}
+                    >
+                      {shortName}
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+          </nav>
+        )}
+      </section>
 
       {/* Menu Categories & Items List */}
       <main className="max-w-md md:max-w-2xl lg:max-w-3xl mx-auto px-4 pt-4 space-y-7">
@@ -978,6 +1036,7 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
             isSearching={isSearching}
             isActiveCategory={activeCategoryId === category.id}
             feedbackMap={feedbackMap}
+            hasBanners={hasActiveBanners}
             onSelectDish={setSelectedDish}
           />
         ))}
