@@ -373,6 +373,25 @@ export default function AdminMenuPage() {
     }
   };
 
+  const handleDeleteCategory = async (categoryId: string, name: string, itemCount: number) => {
+    const confirmMsg =
+      itemCount > 0
+        ? `⚠️ Are you sure you want to delete category "${name}"?\n\nThis will permanently delete this category and all ${itemCount} attached dish(es) from the menu.`
+        : `Are you sure you want to delete category "${name}"?`;
+
+    if (!confirm(confirmMsg)) return;
+
+    try {
+      await api.deleteCategory(categoryId, testUserId, profile?.restaurant?.id);
+      setCategories((prev) => prev.filter((c) => c.id !== categoryId));
+      setMenuItems((prev) => prev.filter((i) => i.category_id !== categoryId));
+      setSelectedCategoryId((cur) => (cur === categoryId ? "ALL" : cur));
+      await loadData(profile?.restaurant?.id);
+    } catch (err: any) {
+      alert("Failed to delete category: " + (err.message || "Unknown error"));
+    }
+  };
+
   const handleAttachMedia = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!targetItemForMedia || !mediaUrlInput.trim()) return;
@@ -536,11 +555,12 @@ export default function AdminMenuPage() {
               <span>Offer Banners 📢</span>
             </button>
             <button
+              id="admin-categories-btn"
               onClick={() => setIsCategoryModalOpen(true)}
               className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#E3E0DE] text-[#5C5346] border border-[#E3E0DE] text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs"
             >
-              <Plus className="w-3.5 h-3.5 text-[#8C6057]" />
-              <span>New Category</span>
+              <Layers className="w-3.5 h-3.5 text-[#8C6057]" />
+              <span>Categories ({categories.length})</span>
             </button>
             <button
               onClick={() => openAddItemModal()}
@@ -592,7 +612,7 @@ export default function AdminMenuPage() {
                   <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-semibold">+ Item</span>
                 </button>
 
-                {/* New Category */}
+                {/* Manage Categories */}
                 <button
                   onClick={() => {
                     setIsMobileMenuOpen(false);
@@ -602,11 +622,11 @@ export default function AdminMenuPage() {
                 >
                   <div className="flex items-center gap-2.5">
                     <div className="w-7 h-7 rounded-xl bg-white flex items-center justify-center text-[#8C6057] border border-[#E3E0DE]">
-                      <Plus className="w-4 h-4 text-[#8C6057]" />
+                      <Layers className="w-4 h-4 text-[#8C6057]" />
                     </div>
-                    <span className="text-sm">New Category</span>
+                    <span className="text-sm">Manage Categories</span>
                   </div>
-                  <span className="text-[10px] text-[#7E7465]">Menu Group</span>
+                  <span className="text-[10px] text-[#7E7465]">{categories.length} Groups</span>
                 </button>
 
                 {/* Offer Banners */}
@@ -786,22 +806,95 @@ export default function AdminMenuPage() {
                 </button>
                 {categories.map((cat) => {
                   const count = menuItems.filter((i) => i.category_id === cat.id).length;
+                  const isSelected = selectedCategoryId === cat.id;
                   return (
-                    <button
+                    <div
                       key={cat.id}
-                      onClick={() => setSelectedCategoryId(cat.id)}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-                        selectedCategoryId === cat.id
-                          ? "bg-[#8C6057] text-white shadow-xs"
+                      className={`inline-flex items-center rounded-xl text-xs font-bold whitespace-nowrap transition-all border ${
+                        isSelected
+                          ? "bg-[#8C6057] text-white border-[#8C6057] shadow-xs"
                           : "bg-white border border-[#E3E0DE] text-[#7E7465] hover:text-[#5C5346] hover:bg-[#F0F2EF]"
                       }`}
                     >
-                      {cat.name} ({count})
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCategoryId(cat.id)}
+                        className="pl-3.5 pr-1.5 py-1.5 flex items-center gap-1.5 focus:outline-none"
+                      >
+                        <span>{cat.name}</span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.2 rounded-full font-semibold ${
+                            isSelected
+                              ? "bg-white/20 text-white"
+                              : "bg-[#F0F2EF] text-[#7E7465]"
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteCategory(cat.id, cat.name, count);
+                        }}
+                        className={`p-1.5 mr-1 rounded-lg transition-colors ${
+                          isSelected
+                            ? "hover:bg-white/20 text-white/80 hover:text-white"
+                            : "hover:bg-red-50 text-[#A89F91] hover:text-red-600"
+                        }`}
+                        title={`Delete "${cat.name}" category`}
+                        aria-label={`Delete "${cat.name}" category`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
                   );
                 })}
+
+                <button
+                  type="button"
+                  onClick={() => setIsCategoryModalOpen(true)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-[#F0F2EF] hover:bg-[#E3E0DE] text-[#8C6057] border border-dashed border-[#8C6057]/40 flex items-center gap-1"
+                  title="Add new category"
+                >
+                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>Category</span>
+                </button>
               </div>
             )}
+
+            {/* Active Category Action Banner with Instant Delete */}
+            {selectedCategoryId !== "ALL" && (() => {
+              const selectedCat = categories.find((c) => c.id === selectedCategoryId);
+              if (!selectedCat) return null;
+              const count = menuItems.filter((i) => i.category_id === selectedCat.id).length;
+              return (
+                <div className="flex items-center justify-between p-3.5 mb-5 rounded-2xl bg-white border border-[#E3E0DE] shadow-xs">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-[#D9EAD6] flex items-center justify-center text-[#5C5346]">
+                      <Layers className="w-4 h-4 text-[#8C6057]" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-xs text-[#5C5346] flex items-center gap-1.5">
+                        <span>{selectedCat.name}</span>
+                        <span className="text-[11px] font-normal text-[#7E7465]">({count} dishes)</span>
+                      </h3>
+                      <span className="text-[10px] text-[#A89F91]">Display order: #{selectedCat.display_order}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCategory(selectedCat.id, selectedCat.name, count)}
+                    className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 shadow-2xs"
+                    title={`Delete category "${selectedCat.name}"`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-red-600" />
+                    <span>Delete Category</span>
+                  </button>
+                </div>
+              );
+            })()}
 
         {/* Dishes Grid */}
         {loading && menuItems.length === 0 ? (
@@ -991,69 +1084,141 @@ export default function AdminMenuPage() {
         )}
       </main>
 
-      {/* MODAL 1: Create Category */}
+      {/* MODAL 1: Manage Categories & Groups */}
       {mounted && isCategoryModalOpen && createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#433C32]/60 backdrop-blur-sm overflow-y-auto animate-fadeIn">
-          <div className="w-full max-w-md bg-white border border-[#E3E0DE] rounded-3xl p-6 shadow-2xl my-8">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-bold text-[#5C5346] flex items-center gap-2">
-                <Layers className="w-4 h-4 text-[#8C6057]" />
-                Add Menu Category
-              </h2>
+          <div className="w-full max-w-lg bg-white border border-[#E3E0DE] rounded-3xl p-6 shadow-2xl my-8 max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#E3E0DE]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-2xl bg-[#D9EAD6] flex items-center justify-center text-[#5C5346] shadow-xs">
+                  <Layers className="w-4 h-4 text-[#8C6057]" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-[#5C5346]">
+                    Menu Categories & Groups
+                  </h2>
+                  <p className="text-[11px] text-[#7E7465]">
+                    Add, view, and delete categories on your menu
+                  </p>
+                </div>
+              </div>
               <button
                 onClick={() => setIsCategoryModalOpen(false)}
-                className="w-7 h-7 rounded-full bg-[#F0F2EF] hover:bg-[#E3E0DE] flex items-center justify-center text-[#5C5346]"
+                className="w-7 h-7 rounded-full bg-[#F0F2EF] hover:bg-[#E3E0DE] flex items-center justify-center text-[#5C5346] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateCategory} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-[#5C5346] mb-1.5">
-                  Category Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Wood-Fired Pizzas, Fresh Juices"
-                  value={newCatName}
-                  onChange={(e) => setNewCatName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
-                />
+            <div className="overflow-y-auto pr-1 space-y-5 flex-1">
+              {/* Section 1: Add New Category Form */}
+              <div className="p-4 rounded-2xl bg-[#F0F2EF]/70 border border-[#E3E0DE]">
+                <h3 className="text-xs font-bold text-[#5C5346] mb-3 flex items-center gap-1.5">
+                  <Plus className="w-3.5 h-3.5 text-[#8C6057]" />
+                  <span>Add New Category</span>
+                </h3>
+                <form onSubmit={handleCreateCategory} className="space-y-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#5C5346] mb-1">
+                      Category Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Wood-Fired Pizzas, Cold Brews, Desserts"
+                      value={newCatName}
+                      onChange={(e) => setNewCatName(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <div className="flex-1">
+                      <label className="block text-[11px] font-bold text-[#5C5346] mb-1">
+                        Display Order Priority
+                      </label>
+                      <input
+                        type="number"
+                        value={newCatOrder}
+                        onChange={(e) => setNewCatOrder(Number(e.target.value))}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] focus:outline-none focus:border-[#8C6057]"
+                      />
+                    </div>
+                    <div className="pt-4">
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 active:scale-95 whitespace-nowrap cute-shadow-glow"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Category</span>
+                      </button>
+                    </div>
+                  </div>
+                </form>
               </div>
 
+              {/* Section 2: Existing Categories List with Delete Option */}
               <div>
-                <label className="block text-xs font-bold text-[#5C5346] mb-1.5">
-                  Display Order Priority
-                </label>
-                <input
-                  type="number"
-                  value={newCatOrder}
-                  onChange={(e) => setNewCatOrder(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] focus:outline-none focus:border-[#8C6057]"
-                />
-                <span className="text-[10px] text-[#7E7465] mt-1 block">
-                  Lower numbers appear first on the guest menu.
-                </span>
-              </div>
+                <h3 className="text-xs font-bold text-[#5C5346] mb-2.5 flex items-center justify-between">
+                  <span>Existing Categories ({categories.length})</span>
+                  <span className="text-[10px] font-normal text-[#7E7465]">Click Delete to remove</span>
+                </h3>
 
-              <div className="flex items-center justify-end gap-2.5 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setIsCategoryModalOpen(false)}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#7E7465] hover:text-[#5C5346]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2.5 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold shadow-sm transition-all cute-shadow-glow"
-                >
-                  Save Category
-                </button>
+                {categories.length === 0 ? (
+                  <div className="p-4 rounded-2xl bg-[#F0F2EF] text-center text-xs text-[#7E7465]">
+                    No categories created yet. Use the form above to add your first category.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {categories.map((cat) => {
+                      const count = menuItems.filter((i) => i.category_id === cat.id).length;
+                      return (
+                        <div
+                          key={cat.id}
+                          className="flex items-center justify-between p-3 rounded-2xl bg-white border border-[#E3E0DE] hover:border-[#8C6057]/40 transition-colors shadow-2xs"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-7 h-7 rounded-xl bg-[#D9EAD6] flex items-center justify-center text-[#5C5346] shrink-0 text-xs font-bold">
+                              {cat.display_order}
+                            </div>
+                            <div className="min-w-0">
+                              <h4 className="text-xs font-bold text-[#5C5346] truncate">
+                                {cat.name}
+                              </h4>
+                              <span className="text-[10px] text-[#7E7465]">
+                                {count} dish{count === 1 ? "" : "es"} attached
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCategory(cat.id, cat.name, count)}
+                              className="px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-semibold flex items-center gap-1 transition-colors active:scale-95"
+                              title={`Delete category "${cat.name}"`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5 text-red-600" />
+                              <span className="text-[11px]">Delete</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            </form>
+            </div>
+
+            <div className="flex justify-end pt-4 mt-3 border-t border-[#E3E0DE]">
+              <button
+                type="button"
+                onClick={() => setIsCategoryModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-[#F0F2EF] hover:bg-[#E3E0DE] text-xs font-bold text-[#5C5346] transition-colors"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>,
         document.body
