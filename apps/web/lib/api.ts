@@ -379,6 +379,23 @@ export const api = {
       restaurantId,
     }),
 
+  uploadDishImage: async (file: File): Promise<{ url: string; public_id?: string }> => {
+    if (!file.type || !file.type.startsWith("image/")) {
+      throw new Error("Only dish photos/images are permitted (JPG, PNG, WebP). Videos are not allowed.");
+    }
+    const formData = new FormData();
+    formData.append("file", file);
+    const res = await fetch("/api/upload/image", {
+      method: "POST",
+      body: formData,
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to upload dish photo to Cloudinary");
+    }
+    return data;
+  },
+
   getMenuItems: (userId: string, restaurantId?: string, categoryId?: string) =>
     fetchApi<MenuItemAdmin[]>(`/api/v1/restaurant/menu-items${categoryId ? `?category_id=${categoryId}` : ""}`, {
       userId,

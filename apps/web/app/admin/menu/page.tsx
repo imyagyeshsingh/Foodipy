@@ -23,6 +23,8 @@ import {
   Image as ImageIcon,
   Menu,
   Lock,
+  Camera,
+  Loader2,
 } from "lucide-react";
 import {
   api,
@@ -147,6 +149,36 @@ export default function AdminMenuPage() {
   const [mediaType, setMediaType] = useState<"PHOTO" | "VIDEO">("VIDEO");
   const [mediaUrlInput, setMediaUrlInput] = useState("");
   const [submittingMedia, setSubmittingMedia] = useState(false);
+
+  // Cloudinary Dish Photo Upload State (Photos Only)
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const dishPhotoFileInputRef = useRef<HTMLInputElement | null>(null);
+  const mediaPhotoFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleUploadDishPhoto = async (
+    file: File,
+    onSuccess: (url: string) => void
+  ) => {
+    if (!file.type || !file.type.startsWith("image/")) {
+      alert("⚠️ Only dish photos and images (JPG, PNG, WebP) are allowed. Chef making videos or reels must not be uploaded here.");
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      alert("⚠️ Image file is larger than 10MB. Please choose a smaller photo.");
+      return;
+    }
+
+    setIsUploadingPhoto(true);
+    try {
+      const res = await api.uploadDishImage(file);
+      onSuccess(res.url);
+    } catch (err: any) {
+      alert("Photo upload failed: " + (err.message || "Failed to upload photo"));
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
 
   // Inline Category Creator for Add Dish Modal
   const [inlineCategoryName, setInlineCategoryName] = useState("");
@@ -1405,32 +1437,119 @@ export default function AdminMenuPage() {
                 </div>
               </div>
 
-              {/* Photo URL */}
+              {/* Dish Photo (Phone Upload via Cloudinary or Direct URL) */}
               <div>
-                <label className="block text-xs font-bold text-[#5C5346] mb-1">
-                  Dish Photo URL (Optional)
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://images.unsplash.com/photo-..."
-                  value={itemPhotoUrl}
-                  onChange={(e) => setItemPhotoUrl(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
-                />
-                {/* Photo Presets */}
-                <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                  <span className="text-[10px] text-[#7E7465] font-semibold mr-1">Presets:</span>
-                  {SAMPLE_PHOTO_PRESETS.map((preset) => (
-                    <button
-                      key={preset.name}
-                      type="button"
-                      onClick={() => setItemPhotoUrl(preset.url)}
-                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#E3E0DE] border border-[#E3E0DE] text-[10px] font-semibold text-[#5C5346] transition-colors"
-                    >
-                      {preset.name}
-                    </button>
-                  ))}
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-bold text-[#5C5346] flex items-center gap-1.5">
+                    <Camera className="w-3.5 h-3.5 text-[#8C6057]" />
+                    <span>Dish Photo (Stored in Cloudinary)</span>
+                  </label>
+                  <span className="text-[10px] text-[#3D6B35] font-semibold bg-[#D9EAD6] px-2 py-0.5 rounded-full">
+                    📸 Phone Camera Ready
+                  </span>
                 </div>
+
+                {/* Hidden File Input with accept="image/*" - on phones opens Camera or Photo Gallery */}
+                <input
+                  type="file"
+                  ref={dishPhotoFileInputRef}
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      handleUploadDishPhoto(file, (url) => setItemPhotoUrl(url));
+                    }
+                    e.target.value = "";
+                  }}
+                  className="hidden"
+                />
+
+                {isUploadingPhoto ? (
+                  <div className="border border-[#E3E0DE] bg-[#F0F2EF] rounded-2xl p-4 flex items-center justify-center gap-2.5">
+                    <Loader2 className="w-4 h-4 text-[#8C6057] animate-spin" />
+                    <span className="text-xs font-semibold text-[#5C5346]">
+                      Uploading dish photo to Cloudinary...
+                    </span>
+                  </div>
+                ) : itemPhotoUrl ? (
+                  <div className="rounded-2xl overflow-hidden border border-[#E3E0DE] bg-[#F9F5F1] p-3 flex items-center justify-between gap-3 shadow-xs">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <img
+                        src={itemPhotoUrl}
+                        alt="Dish Preview"
+                        className="w-14 h-14 rounded-xl object-cover shrink-0 border border-[#E3E0DE] bg-white shadow-2xs"
+                      />
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold text-[#5C5346] flex items-center gap-1">
+                          <Check className="w-3 h-3 text-emerald-600 stroke-[3]" />
+                          <span>Photo Ready</span>
+                        </span>
+                        <span className="text-[10px] text-[#7E7465] block truncate mt-0.5">
+                          {itemPhotoUrl.includes("cloudinary.com") ? "Cloudinary Cloud CDN" : itemPhotoUrl}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => dishPhotoFileInputRef.current?.click()}
+                          className="text-[11px] text-[#8C6057] hover:underline font-bold mt-1 block text-left"
+                        >
+                          Change photo
+                        </button>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setItemPhotoUrl("")}
+                      className="w-7 h-7 rounded-full bg-white hover:bg-red-50 text-[#7E7465] hover:text-red-600 border border-[#E3E0DE] flex items-center justify-center transition-colors shadow-2xs shrink-0"
+                      title="Remove photo"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    onClick={() => dishPhotoFileInputRef.current?.click()}
+                    className="border-2 border-dashed border-[#8C6057]/40 hover:border-[#8C6057] bg-[#F9F5F1] rounded-2xl p-4 text-center cursor-pointer transition-all active:scale-[0.99] group shadow-2xs"
+                  >
+                    <div className="w-10 h-10 rounded-2xl bg-[#D9EAD6] flex items-center justify-center text-[#5C5346] mx-auto mb-2 group-hover:scale-105 transition-transform shadow-xs">
+                      <Camera className="w-5 h-5 text-[#8C6057]" />
+                    </div>
+                    <div className="text-xs font-bold text-[#5C5346]">
+                      Upload Dish Photo from Phone
+                    </div>
+                    <p className="text-[11px] text-[#7E7465] mt-0.5">
+                      Tap to snap with phone camera or pick from photo library (JPG, PNG, WebP)
+                    </p>
+                  </div>
+                )}
+
+                {/* Optional Manual URL Accordion */}
+                <details className="mt-2 text-[11px] text-[#7E7465] group">
+                  <summary className="cursor-pointer font-semibold hover:text-[#5C5346] select-none">
+                    Or paste direct image URL / use sample presets
+                  </summary>
+                  <div className="pt-2 space-y-2">
+                    <input
+                      type="url"
+                      placeholder="https://images.unsplash.com/photo-..."
+                      value={itemPhotoUrl}
+                      onChange={(e) => setItemPhotoUrl(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
+                    />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] text-[#7E7465] font-semibold mr-1">Presets:</span>
+                      {SAMPLE_PHOTO_PRESETS.map((preset) => (
+                        <button
+                          key={preset.name}
+                          type="button"
+                          onClick={() => setItemPhotoUrl(preset.url)}
+                          className="px-2 py-0.5 rounded-lg bg-white hover:bg-[#E3E0DE] border border-[#E3E0DE] text-[10px] font-semibold text-[#5C5346] transition-colors"
+                        >
+                          {preset.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </details>
               </div>
 
               {/* Instagram / YouTube Video URL Section */}
@@ -1541,44 +1660,161 @@ export default function AdminMenuPage() {
                 </button>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-[#5C5346] mb-1">
-                  {mediaType === "PHOTO" ? "Dish Photo Direct Image URL" : "Instagram Reel / YouTube URL"}
-                </label>
-                <input
-                  type="url"
-                  required
-                  placeholder={
-                    mediaType === "PHOTO"
-                      ? "https://images.unsplash.com/... or direct link ending in .jpg/.png"
-                      : "https://www.instagram.com/reel/... or https://youtube.com/..."
-                  }
-                  value={mediaUrlInput}
-                  onChange={(e) => setMediaUrlInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057] mb-2"
-                />
+              {/* Photo Upload or Video URL Field */}
+              {mediaType === "PHOTO" ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-[#5C5346] flex items-center gap-1.5">
+                      <Camera className="w-3.5 h-3.5 text-[#8C6057]" />
+                      <span>Dish Photo (Stored in Cloudinary)</span>
+                    </label>
+                    <span className="text-[10px] text-[#3D6B35] font-semibold bg-[#D9EAD6] px-2 py-0.5 rounded-full">
+                      📸 Camera / Gallery
+                    </span>
+                  </div>
 
-                {mediaType === "PHOTO" && (
-                  <p className="text-[11px] text-[#8C6057] bg-[#F9F5F1] p-2.5 rounded-xl mb-2 border border-[#E3E0DE] leading-relaxed">
-                    💡 <strong>Important:</strong> Must be a <strong>direct image file URL</strong> ending in <code>.jpg</code>, <code>.png</code>, or <code>.webp</code> (or Unsplash). Right-click any image online and choose <em>&quot;Copy Image Address&quot;</em> (do not copy the recipe/webpage link).
-                  </p>
-                )}
+                  {/* Hidden File Input */}
+                  <input
+                    type="file"
+                    ref={mediaPhotoFileInputRef}
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        handleUploadDishPhoto(file, (url) => setMediaUrlInput(url));
+                      }
+                      e.target.value = "";
+                    }}
+                    className="hidden"
+                  />
 
-                {/* Quick Presets */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] text-[#7E7465] font-semibold mr-1">Presets:</span>
-                  {(mediaType === "PHOTO" ? SAMPLE_PHOTO_PRESETS : SAMPLE_VIDEO_PRESETS).map((preset) => (
-                    <button
-                      key={preset.name}
-                      type="button"
-                      onClick={() => setMediaUrlInput(preset.url)}
-                      className="px-2.5 py-1 rounded-lg bg-[#F0F2EF] hover:bg-[#E3E0DE] border border-[#E3E0DE] text-[10px] font-semibold text-[#5C5346] transition-colors"
+                  {isUploadingPhoto ? (
+                    <div className="border border-[#E3E0DE] bg-[#F0F2EF] rounded-2xl p-4 flex items-center justify-center gap-2.5">
+                      <Loader2 className="w-4 h-4 text-[#8C6057] animate-spin" />
+                      <span className="text-xs font-semibold text-[#5C5346]">
+                        Uploading dish photo to Cloudinary...
+                      </span>
+                    </div>
+                  ) : mediaUrlInput ? (
+                    <div className="rounded-2xl overflow-hidden border border-[#E3E0DE] bg-[#F9F5F1] p-3 flex items-center justify-between gap-3 shadow-xs">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={mediaUrlInput}
+                          alt="Dish Preview"
+                          className="w-14 h-14 rounded-xl object-cover shrink-0 border border-[#E3E0DE] bg-white shadow-2xs"
+                        />
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold text-[#5C5346] flex items-center gap-1">
+                            <Check className="w-3 h-3 text-emerald-600 stroke-[3]" />
+                            <span>Photo Ready</span>
+                          </span>
+                          <span className="text-[10px] text-[#7E7465] block truncate mt-0.5">
+                            {mediaUrlInput.includes("cloudinary.com") ? "Cloudinary Cloud CDN" : mediaUrlInput}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => mediaPhotoFileInputRef.current?.click()}
+                            className="text-[11px] text-[#8C6057] hover:underline font-bold mt-1 block text-left"
+                          >
+                            Change photo
+                          </button>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setMediaUrlInput("")}
+                        className="w-7 h-7 rounded-full bg-white hover:bg-red-50 text-[#7E7465] hover:text-red-600 border border-[#E3E0DE] flex items-center justify-center transition-colors shadow-2xs shrink-0"
+                        title="Remove photo"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div
+                      onClick={() => mediaPhotoFileInputRef.current?.click()}
+                      className="border-2 border-dashed border-[#8C6057]/40 hover:border-[#8C6057] bg-[#F9F5F1] rounded-2xl p-4 text-center cursor-pointer transition-all active:scale-[0.99] group shadow-2xs"
                     >
-                      {preset.name}
-                    </button>
-                  ))}
+                      <div className="w-10 h-10 rounded-2xl bg-[#D9EAD6] flex items-center justify-center text-[#5C5346] mx-auto mb-2 group-hover:scale-105 transition-transform shadow-xs">
+                        <Camera className="w-5 h-5 text-[#8C6057]" />
+                      </div>
+                      <div className="text-xs font-bold text-[#5C5346]">
+                        Upload Dish Photo from Phone
+                      </div>
+                      <p className="text-[11px] text-[#7E7465] mt-0.5">
+                        Tap to snap with phone camera or pick from photo library (JPG, PNG, WebP)
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Manual URL fallback */}
+                  <details className="mt-2 text-[11px] text-[#7E7465] group">
+                    <summary className="cursor-pointer font-semibold hover:text-[#5C5346] select-none">
+                      Or paste direct image URL / use sample presets
+                    </summary>
+                    <div className="pt-2 space-y-2">
+                      <input
+                        type="url"
+                        placeholder="https://images.unsplash.com/... or direct link ending in .jpg/.png"
+                        value={mediaUrlInput}
+                        onChange={(e) => setMediaUrlInput(e.target.value)}
+                        className="w-full px-3.5 py-2 rounded-xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
+                      />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] text-[#7E7465] font-semibold mr-1">Presets:</span>
+                        {SAMPLE_PHOTO_PRESETS.map((preset) => (
+                          <button
+                            key={preset.name}
+                            type="button"
+                            onClick={() => setMediaUrlInput(preset.url)}
+                            className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#E3E0DE] border border-[#E3E0DE] text-[10px] font-semibold text-[#5C5346] transition-colors"
+                          >
+                            {preset.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </details>
                 </div>
-              </div>
+              ) : (
+                /* Video Section: Streamed via Instagram / YouTube (No cloud video upload to preserve quota) */
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold text-[#5C5346] flex items-center gap-1.5">
+                      <Play className="w-3.5 h-3.5 text-[#8C6057]" />
+                      <span>Instagram Reel or YouTube Shorts URL</span>
+                    </label>
+                    <span className="text-[10px] text-[#7E7465] font-semibold">Social Video</span>
+                  </div>
+
+                  <input
+                    type="url"
+                    required
+                    placeholder="https://www.instagram.com/reel/... or https://youtube.com/shorts/..."
+                    value={mediaUrlInput}
+                    onChange={(e) => setMediaUrlInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057] mb-2"
+                  />
+
+                  <p className="text-[11px] text-[#7E7465] bg-[#F9F5F1] p-2.5 rounded-xl mb-2 border border-[#E3E0DE] leading-relaxed">
+                    🎥 <strong>Note:</strong> Chef preparation reels &amp; shorts are streamed directly from Instagram / YouTube to deliver instant playback for customers without consuming your Cloudinary storage.
+                  </p>
+
+                  {/* Quick Video Presets */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] text-[#7E7465] font-semibold mr-1">Presets:</span>
+                    {SAMPLE_VIDEO_PRESETS.map((preset) => (
+                      <button
+                        key={preset.name}
+                        type="button"
+                        onClick={() => setMediaUrlInput(preset.url)}
+                        className="px-2.5 py-1 rounded-lg bg-[#F0F2EF] hover:bg-[#E3E0DE] border border-[#E3E0DE] text-[10px] font-semibold text-[#5C5346] transition-colors"
+                      >
+                        {preset.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-2.5 pt-3">
                 <button
