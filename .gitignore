@@ -58,5 +58,8 @@ next-env.d.ts
 *.sqlite3
 pgdata/
 
-# Temporary video recordings
-recordings/*.webm
+# Screen recordings & temporary media captures
+recordings/
+*.webm
+*.mp4
+!apps/web/public/**/*.mp4
