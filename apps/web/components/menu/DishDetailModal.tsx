@@ -10,6 +10,7 @@ const SocialVideoPlayer = dynamic(() => import("@/components/menu/SocialVideoPla
 
 interface DishDetailModalProps {
   item: PublicMenuItem | null;
+  initialTab?: "PHOTO" | "VIDEO";
   onClose: () => void;
   onAddToCart?: (item: PublicMenuItem, quantity: number, selectedVariant?: any, selectedAddons?: any[]) => void;
 }
@@ -39,9 +40,13 @@ function RatingStarsDisplay({ rating, max = 5 }: { rating: number; max?: number 
   );
 }
 
-export default function DishDetailModal({ item, onClose, onAddToCart }: DishDetailModalProps) {
-  // Always default to PHOTO first on mobile so diners immediately see the food!
-  const [activeTab, setActiveTab] = useState<"PHOTO" | "VIDEO">("PHOTO");
+export default function DishDetailModal({
+  item,
+  initialTab = "PHOTO",
+  onClose,
+  onAddToCart,
+}: DishDetailModalProps) {
+  const [activeTab, setActiveTab] = useState<"PHOTO" | "VIDEO">(initialTab);
   const [quantity, setQuantity] = useState(1);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
     item?.variants?.find((v) => v.is_default)?.id || item?.variants?.[0]?.id || null
@@ -50,14 +55,13 @@ export default function DishDetailModal({ item, onClose, onAddToCart }: DishDeta
   const [feedback, setFeedback] = useState<ItemAggregateFeedback | null>(null);
 
   useEffect(() => {
-    // Reset to photo view whenever a new dish is opened
-    setActiveTab("PHOTO");
+    setActiveTab(initialTab);
     setQuantity(1);
     setSelectedVariantId(
       item?.variants?.find((v) => v.is_default)?.id || item?.variants?.[0]?.id || null
     );
     setSelectedAddonIds(new Set());
-  }, [item?.id]);
+  }, [item?.id, initialTab]);
 
   useEffect(() => {
     if (item?.id) {

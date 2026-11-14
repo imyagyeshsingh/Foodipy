@@ -162,7 +162,7 @@ interface DishCardProps {
   categoryName?: string;
   featuredImage?: string;
   priority?: boolean;
-  onSelect: (item: PublicMenuItem) => void;
+  onSelect: (item: PublicMenuItem, tab?: "PHOTO" | "VIDEO") => void;
   isSimilarSuggestion?: boolean;
 }
 
@@ -259,7 +259,7 @@ function DishCard({
     <div
       id={`dish-card-${item.id}`}
       data-testid="dish-card"
-      onClick={() => onSelect(item)}
+      onClick={() => onSelect(item, "PHOTO")}
       className={`group relative rounded-3xl p-3 sm:p-3.5 bg-white transition-all flex gap-3 sm:gap-3.5 cursor-pointer active:scale-[0.99] cute-shadow-sm border ${
         isSimilarSuggestion
           ? "border-[#8C6057]/40 bg-gradient-to-br from-white to-[#F0F2EF]"
@@ -282,8 +282,14 @@ function DishCard({
 
         {/* Compact Phone-Friendly Reel Badge */}
         {item.video && (
-          <span
-            className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-lg bg-black/65 backdrop-blur-md text-white font-semibold text-[9px] flex items-center gap-1 shadow-sm"
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(item, "VIDEO");
+            }}
+            className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-lg bg-black/75 backdrop-blur-md hover:bg-black/90 text-white font-semibold text-[9px] flex items-center gap-1 shadow-sm active:scale-95 transition-all"
+            title="Watch Chef Making Video"
           >
             {item.video.platform === "INSTAGRAM_REEL" ? (
               <InstagramIcon className="w-2.5 h-2.5 text-pink-400" />
@@ -291,7 +297,7 @@ function DishCard({
               <YoutubeIcon className="w-2.5 h-2.5 text-red-500" />
             )}
             <span>Reel</span>
-          </span>
+          </button>
         )}
       </div>
 
@@ -394,7 +400,7 @@ function OnDemandCategorySection({
   isActiveCategory: boolean;
   feedbackMap: Record<string, ItemAggregateFeedback>;
   hasBanners?: boolean;
-  onSelectDish: (item: PublicMenuItem) => void;
+  onSelectDish: (item: PublicMenuItem, tab?: "PHOTO" | "VIDEO") => void;
 }) {
   // Amazon/Flipkart pattern: render first 2 categories immediately; others lazy-render on approach
   const isAboveFold = categoryIndex < 2 || isSearching;
@@ -599,6 +605,12 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
 
   // Modals
   const [selectedDish, setSelectedDish] = useState<PublicMenuItem | null>(null);
+  const [selectedDishTab, setSelectedDishTab] = useState<"PHOTO" | "VIDEO">("PHOTO");
+
+  const handleOpenDish = (item: PublicMenuItem, tab: "PHOTO" | "VIDEO" = "PHOTO") => {
+    setSelectedDish(item);
+    setSelectedDishTab(tab);
+  };
   const [isCartOpen, setIsCartOpen] = useState(false);
 
   // WebSocket for Live Feedback & Menu Updates (Public Menu Channel - isolated from private kitchen orders)
@@ -1089,7 +1101,7 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
             isActiveCategory={activeCategoryId === category.id}
             feedbackMap={feedbackMap}
             hasBanners={hasActiveBanners}
-            onSelectDish={setSelectedDish}
+            onSelectDish={handleOpenDish}
           />
         ))}
 
@@ -1131,7 +1143,7 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
                         categoryName={item.categoryName}
                         featuredImage={catFeaturedImg}
                         feedback={feedbackMap[item.id]}
-                        onSelect={setSelectedDish}
+                        onSelect={handleOpenDish}
                         isSimilarSuggestion
                       />
                     );
@@ -1165,7 +1177,7 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
                     categoryName={item.categoryName}
                     featuredImage={catFeaturedImg}
                     feedback={feedbackMap[item.id]}
-                    onSelect={setSelectedDish}
+                    onSelect={handleOpenDish}
                     isSimilarSuggestion
                   />
                 );
@@ -1217,6 +1229,7 @@ function CustomerMenuInner({ qrToken, initialContext }: CustomerMenuViewProps) {
       {selectedDish && (
         <DishDetailModal
           item={selectedDish}
+          initialTab={selectedDishTab}
           onClose={() => setSelectedDish(null)}
           onAddToCart={(item, qty, variant, addons) => {
             addItem(item, qty, variant, addons);
