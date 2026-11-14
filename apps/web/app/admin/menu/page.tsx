@@ -638,12 +638,20 @@ export default function AdminMenuPage() {
             </button>
           </div>
 
-          {/* Mobile Hamburger Menu Toggle Button */}
-          <div className="md:hidden flex items-center">
+          {/* Mobile Actions: Direct + Dish button & Hamburger Menu */}
+          <div className="md:hidden flex items-center gap-1.5">
+            <button
+              onClick={() => openAddItemModal()}
+              className="px-2.5 py-1.5 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold shadow-xs flex items-center gap-1 transition-all active:scale-95"
+              title="Add New Dish"
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>+ Dish</span>
+            </button>
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               aria-label="Toggle Studio Menu"
-              className="p-2 rounded-xl bg-white border border-[#E3E0DE] text-[#5C5346] hover:bg-[#F0F2EF] active:scale-95 transition-all shadow-xs flex items-center justify-center"
+              className="p-1.5 rounded-xl bg-white border border-[#E3E0DE] text-[#5C5346] hover:bg-[#F0F2EF] active:scale-95 transition-all shadow-xs flex items-center justify-center"
             >
               {isMobileMenuOpen ? (
                 <X className="w-5 h-5 text-[#8C6057]" />
@@ -752,7 +760,7 @@ export default function AdminMenuPage() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-6 py-8 flex-1 w-full">
+      <main className="max-w-7xl mx-auto px-3.5 sm:px-6 py-4 sm:py-8 flex-1 w-full">
         {/* Hidden Category File Inputs - accessible from banner and modal */}
         <input
           type="file"
@@ -1295,31 +1303,37 @@ export default function AdminMenuPage() {
 
       {/* MODAL 1: Manage Categories & Groups */}
       {mounted && isCategoryModalOpen && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#433C32]/60 backdrop-blur-sm overflow-y-auto animate-fadeIn">
-          <div className="w-full max-w-lg bg-white border border-[#E3E0DE] rounded-3xl p-6 shadow-2xl my-8 max-h-[90vh] flex flex-col">
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#E3E0DE]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-2xl bg-[#D9EAD6] flex items-center justify-center text-[#5C5346] shadow-xs">
+        <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#433C32]/60 backdrop-blur-sm overflow-y-auto animate-fadeIn">
+          <div className="w-full max-w-lg bg-white border border-[#E3E0DE] rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] sm:max-h-[90vh] flex flex-col my-0 sm:my-8 overflow-hidden animate-slideUp sm:animate-none">
+            {/* Mobile Drag Indicator */}
+            <div className="pt-2.5 pb-1 sm:hidden flex justify-center shrink-0 bg-white">
+              <div className="w-10 h-1 bg-[#D5D0C9] rounded-full" />
+            </div>
+
+            <div className="px-5 sm:px-6 py-3.5 sm:py-4 border-b border-[#E3E0DE] flex items-center justify-between shrink-0 bg-white">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-2xl bg-[#D9EAD6] flex items-center justify-center text-[#5C5346] shadow-xs shrink-0">
                   <Layers className="w-4 h-4 text-[#8C6057]" />
                 </div>
-                <div>
-                  <h2 className="text-base font-bold text-[#5C5346]">
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-bold text-[#5C5346] truncate">
                     Menu Categories & Groups
                   </h2>
-                  <p className="text-[11px] text-[#7E7465]">
-                    Add, view, and delete categories on your menu
+                  <p className="text-[10.5px] sm:text-[11px] text-[#7E7465] truncate">
+                    Add, view, and organize categories on your menu
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setIsCategoryModalOpen(false)}
-                className="w-7 h-7 rounded-full bg-[#F0F2EF] hover:bg-[#E3E0DE] flex items-center justify-center text-[#5C5346] transition-colors"
+                className="w-8 h-8 rounded-full bg-[#F0F2EF] hover:bg-[#E3E0DE] flex items-center justify-center text-[#5C5346] transition-colors shrink-0 ml-2"
+                aria-label="Close"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="overflow-y-auto pr-1 space-y-5 flex-1">
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1 overscroll-contain">
               {/* Section 1: Add New Category Form */}
               <div className="p-4 rounded-2xl bg-[#F0F2EF]/70 border border-[#E3E0DE]">
                 <h3 className="text-xs font-bold text-[#5C5346] mb-3 flex items-center gap-1.5">
@@ -1398,7 +1412,7 @@ export default function AdminMenuPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3 pt-1">
+                  <div className="flex flex-col sm:flex-row sm:items-end gap-2.5 pt-1">
                     <div className="flex-1">
                       <label className="block text-[11px] font-bold text-[#5C5346] mb-1">
                         Display Order Priority
@@ -1410,15 +1424,13 @@ export default function AdminMenuPage() {
                         className="w-full px-3 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] focus:outline-none focus:border-[#8C6057]"
                       />
                     </div>
-                    <div className="pt-4">
-                      <button
-                        type="submit"
-                        className="px-4 py-2 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 active:scale-95 whitespace-nowrap cute-shadow-glow"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add Category</span>
-                      </button>
-                    </div>
+                    <button
+                      type="submit"
+                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 active:scale-95 whitespace-nowrap cute-shadow-glow"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Category</span>
+                    </button>
                   </div>
                 </form>
               </div>
@@ -1522,11 +1534,12 @@ export default function AdminMenuPage() {
               </div>
             </div>
 
-            <div className="flex justify-end pt-4 mt-3 border-t border-[#E3E0DE]">
+            {/* Sticky Footer */}
+            <div className="px-4 sm:px-6 py-3 border-t border-[#E3E0DE] flex justify-end bg-white shrink-0">
               <button
                 type="button"
                 onClick={() => setIsCategoryModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-[#F0F2EF] hover:bg-[#E3E0DE] text-xs font-bold text-[#5C5346] transition-colors"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#F0F2EF] hover:bg-[#E3E0DE] text-xs font-bold text-[#5C5346] transition-colors text-center"
               >
                 Done
               </button>
@@ -1538,23 +1551,36 @@ export default function AdminMenuPage() {
 
       {/* MODAL 2: Create Dish */}
       {mounted && isItemModalOpen && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#433C32]/60 backdrop-blur-sm overflow-y-auto animate-fadeIn">
-          <div className="w-full max-w-xl bg-white border border-[#E3E0DE] rounded-3xl p-6 shadow-2xl my-8">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-bold text-[#5C5346] flex items-center gap-2">
+        <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#433C32]/60 backdrop-blur-sm overflow-y-auto animate-fadeIn">
+          <div className="w-full max-w-xl bg-white border border-[#E3E0DE] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[90vh] my-0 sm:my-8 overflow-hidden animate-slideUp sm:animate-none">
+            {/* Mobile Drag Indicator */}
+            <div className="pt-2.5 pb-1 sm:hidden flex justify-center shrink-0 bg-white">
+              <div className="w-10 h-1 bg-[#D5D0C9] rounded-full" />
+            </div>
+
+            {/* Sticky Header */}
+            <div className="px-5 sm:px-6 py-3.5 sm:py-4 border-b border-[#E3E0DE] flex items-center justify-between shrink-0 bg-white">
+              <h2 className="text-sm sm:text-base font-bold text-[#5C5346] flex items-center gap-2">
                 <ChefHat className="w-4 h-4 text-[#8C6057]" />
-                Add New Dish
+                <span>Add New Dish</span>
               </h2>
               <button
+                type="button"
                 onClick={() => setIsItemModalOpen(false)}
-                className="w-7 h-7 rounded-full bg-[#F0F2EF] hover:bg-[#E3E0DE] flex items-center justify-center text-[#5C5346]"
+                className="w-8 h-8 rounded-full bg-[#F0F2EF] hover:bg-[#E3E0DE] flex items-center justify-center text-[#5C5346] transition-colors"
+                aria-label="Close"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateMenuItem} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Scrollable Form Body */}
+            <form
+              id="createDishForm"
+              onSubmit={handleCreateMenuItem}
+              className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 overscroll-contain"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-xs font-bold text-[#5C5346]">
@@ -1591,13 +1617,13 @@ export default function AdminMenuPage() {
                       <span className="text-[10px] text-[#7E7465] mt-1 block">
                         Category will be created automatically with this dish.
                       </span>
-                      <div className="flex flex-wrap gap-1 mt-1.5">
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 mt-1.5 scrollbar-none flex-nowrap">
                         {["Fresh Juices", "Shakes & Smoothies", "Pastas & Pizzas", "Quick Bites", "Hot Beverages", "Desserts"].map((sample) => (
                           <button
                             key={sample}
                             type="button"
                             onClick={() => setInlineCategoryName(sample)}
-                            className="px-2 py-0.5 rounded-lg text-[10px] bg-[#F0F2EF] hover:bg-[#E3E0DE] text-[#5C5346] font-semibold border border-[#E3E0DE] transition-colors"
+                            className="px-2.5 py-1 rounded-lg text-[10px] bg-[#F0F2EF] hover:bg-[#E3E0DE] text-[#5C5346] font-semibold border border-[#E3E0DE] transition-colors whitespace-nowrap shrink-0"
                           >
                             + {sample}
                           </button>
@@ -1658,7 +1684,7 @@ export default function AdminMenuPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                 <div>
                   <label className="block text-xs font-bold text-[#5C5346] mb-1">
                     Price ({profile?.restaurant?.currency || "INR"}) *
@@ -1821,7 +1847,7 @@ export default function AdminMenuPage() {
                           setItemPhotoUrl(cleaned);
                           setDishUrlLoadError(false);
                         }}
-                        className="flex-1 px-3 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
                       />
                       <button
                         type="button"
@@ -1868,8 +1894,8 @@ export default function AdminMenuPage() {
                       </div>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[10px] text-[#7E7465] font-semibold mr-1">Presets:</span>
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none flex-nowrap">
+                      <span className="text-[10px] text-[#7E7465] font-semibold mr-1 shrink-0">Presets:</span>
                       {SAMPLE_PHOTO_PRESETS.map((preset) => (
                         <button
                           key={preset.name}
@@ -1878,7 +1904,7 @@ export default function AdminMenuPage() {
                             setItemPhotoUrl(preset.url);
                             setDishUrlLoadError(false);
                           }}
-                          className="px-2 py-0.5 rounded-lg bg-white hover:bg-[#E3E0DE] border border-[#E3E0DE] text-[10px] font-semibold text-[#5C5346] transition-colors"
+                          className="px-2 py-0.5 rounded-lg bg-white hover:bg-[#E3E0DE] border border-[#E3E0DE] text-[10px] font-semibold text-[#5C5346] transition-colors whitespace-nowrap shrink-0"
                         >
                           {preset.name}
                         </button>
@@ -1889,11 +1915,11 @@ export default function AdminMenuPage() {
               </div>
 
               {/* Instagram / YouTube Video URL Section */}
-              <div className="p-4 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE]">
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE]">
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-xs font-bold text-[#5C5346] flex items-center gap-1.5">
                     <Play className="w-4 h-4 text-[#8C6057]" />
-                    Chef Preparation / Making Video URL (Instagram / YouTube)
+                    <span>Chef Video URL (Instagram / YouTube)</span>
                   </label>
                   <span className="text-[10px] text-[#7E7465] font-semibold">Social Reels</span>
                 </div>
@@ -1905,38 +1931,40 @@ export default function AdminMenuPage() {
                   className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057] mb-2"
                 />
 
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] text-[#7E7465] font-semibold mr-1">Samples:</span>
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none flex-nowrap">
+                  <span className="text-[10px] text-[#7E7465] font-semibold mr-1 shrink-0">Samples:</span>
                   {SAMPLE_VIDEO_PRESETS.map((preset) => (
                     <button
                       key={preset.name}
                       type="button"
                       onClick={() => setItemVideoUrl(preset.url)}
-                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#E3E0DE] border border-[#E3E0DE] text-[10px] font-semibold text-[#5C5346] transition-colors"
+                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#E3E0DE] border border-[#E3E0DE] text-[10px] font-semibold text-[#5C5346] transition-colors whitespace-nowrap shrink-0"
                     >
                       {preset.name}
                     </button>
                   ))}
                 </div>
               </div>
-
-              {/* Footer Buttons */}
-              <div className="flex items-center justify-end gap-2.5 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setIsItemModalOpen(false)}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#7E7465] hover:text-[#5C5346]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2.5 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold shadow-sm transition-all cute-shadow-glow"
-                >
-                  Create Culinary Dish
-                </button>
-              </div>
             </form>
+
+            {/* Sticky Footer */}
+            <div className="px-4 sm:px-6 py-3 sm:py-3.5 border-t border-[#E3E0DE] bg-white flex items-center justify-end gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsItemModalOpen(false)}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#7E7465] hover:text-[#5C5346] transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="createDishForm"
+                className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold shadow-sm transition-all cute-shadow-glow flex items-center justify-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span>Create Culinary Dish</span>
+              </button>
+            </div>
           </div>
         </div>,
         document.body
@@ -1944,30 +1972,41 @@ export default function AdminMenuPage() {
 
       {/* MODAL 3: Attach Photo or Video to Existing Item */}
       {mounted && isMediaModalOpen && targetItemForMedia && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#433C32]/60 backdrop-blur-sm overflow-y-auto animate-fadeIn">
-          <div className="w-full max-w-md bg-white border border-[#E3E0DE] rounded-3xl p-6 shadow-2xl my-8">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-base font-bold text-[#5C5346] flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#8C6057]" />
-                  Link Media to {targetItemForMedia.name}
+        <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#433C32]/60 backdrop-blur-sm overflow-y-auto animate-fadeIn">
+          <div className="w-full max-w-md bg-white border border-[#E3E0DE] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[85vh] my-0 sm:my-8 overflow-hidden animate-slideUp sm:animate-none">
+            {/* Mobile Drag Indicator */}
+            <div className="pt-2.5 pb-1 sm:hidden flex justify-center shrink-0 bg-white">
+              <div className="w-10 h-1 bg-[#D5D0C9] rounded-full" />
+            </div>
+
+            <div className="px-5 sm:px-6 py-3.5 sm:py-4 border-b border-[#E3E0DE] flex items-center justify-between shrink-0 bg-white">
+              <div className="min-w-0 pr-2">
+                <h2 className="text-sm sm:text-base font-bold text-[#5C5346] flex items-center gap-2 truncate">
+                  <Sparkles className="w-4 h-4 text-[#8C6057] shrink-0" />
+                  <span className="truncate">Media for {targetItemForMedia.name}</span>
                 </h2>
-                <p className="text-xs text-[#7E7465] mt-0.5 font-medium">
-                  Attach high-resolution dish photo or Instagram/YouTube making video.
+                <p className="text-[10.5px] sm:text-xs text-[#7E7465] mt-0.5 font-medium truncate">
+                  Attach dish photo or Instagram/YouTube video
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => {
                   setIsMediaModalOpen(false);
                   setTargetItemForMedia(null);
                 }}
-                className="w-7 h-7 rounded-full bg-[#F0F2EF] hover:bg-[#E3E0DE] flex items-center justify-center text-[#5C5346]"
+                className="w-8 h-8 rounded-full bg-[#F0F2EF] hover:bg-[#E3E0DE] flex items-center justify-center text-[#5C5346] transition-colors shrink-0"
+                aria-label="Close"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleAttachMedia} className="space-y-4">
+            <form
+              id="attachMediaForm"
+              onSubmit={handleAttachMedia}
+              className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 overscroll-contain"
+            >
               {/* Media Type Switcher */}
               <div className="flex rounded-2xl bg-[#F0F2EF] p-1 border border-[#E3E0DE]">
                 <button
@@ -2204,26 +2243,36 @@ export default function AdminMenuPage() {
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2.5 pt-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMediaModalOpen(false);
-                    setTargetItemForMedia(null);
-                  }}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#7E7465] hover:text-[#5C5346]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingMedia}
-                  className="px-4 py-2.5 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold shadow-sm disabled:opacity-50 transition-all cute-shadow-glow"
-                >
-                  {submittingMedia ? "Attaching..." : "Attach Media"}
-                </button>
-              </div>
             </form>
+
+            {/* Sticky Footer */}
+            <div className="px-4 sm:px-6 py-3 sm:py-3.5 border-t border-[#E3E0DE] bg-white flex items-center justify-end gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMediaModalOpen(false);
+                  setTargetItemForMedia(null);
+                }}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#7E7465] hover:text-[#5C5346]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="attachMediaForm"
+                disabled={submittingMedia}
+                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold shadow-sm disabled:opacity-50 transition-all cute-shadow-glow flex items-center justify-center gap-1.5"
+              >
+                {submittingMedia ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Attaching...</span>
+                  </>
+                ) : (
+                  <span>Attach Media</span>
+                )}
+              </button>
+            </div>
           </div>
         </div>,
         document.body

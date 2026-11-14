@@ -141,7 +141,7 @@ export default function CafeLoginPage() {
                 <input
                   type={showLoginPin ? "text" : "password"}
                   required
-                  placeholder="Enter 4-digit PIN"
+                  placeholder="Enter Password"
                   value={loginPin}
                   onChange={(e) => setLoginPin(e.target.value)}
                   className="w-full pl-10 pr-10 py-2.5 rounded-2xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder-[#A89F91] focus:outline-none focus:border-[#8C6057] tracking-wider font-mono transition-colors"

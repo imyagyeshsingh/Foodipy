@@ -472,29 +472,35 @@ export default function PromoBannerManagerModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white border border-[#E3E0DE] rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
+      <div className="bg-white border border-[#E3E0DE] rounded-t-3xl sm:rounded-3xl w-full max-w-4xl max-h-[92vh] sm:max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-slideUp sm:animate-none my-0 sm:my-8">
+        {/* Mobile Drag Indicator */}
+        <div className="pt-2.5 pb-1 sm:hidden flex justify-center shrink-0 bg-[#F0F2EF]/60">
+          <div className="w-10 h-1 bg-[#D5D0C9] rounded-full" />
+        </div>
+
         {/* Header */}
-        <div className="p-5 border-b border-[#E3E0DE] flex items-center justify-between bg-[#F0F2EF]/60">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#D9EAD6] border border-[#c5dec1] flex items-center justify-center text-[#2F4F2F] shadow-xs">
-              <Sparkles className="w-5 h-5" />
+        <div className="p-3.5 sm:p-5 border-b border-[#E3E0DE] flex items-center justify-between bg-[#F0F2EF]/60 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#D9EAD6] border border-[#c5dec1] flex items-center justify-center text-[#2F4F2F] shadow-xs shrink-0">
+              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div>
-              <h2 className="text-base font-bold text-[#5C5346] flex items-center gap-2">
-                <span>Promotional & Offers Banners</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#8C6057] text-white font-extrabold uppercase tracking-wider">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-[#5C5346] flex items-center gap-2 truncate">
+                <span className="truncate">Promotional & Offers Banners</span>
+                <span className="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full bg-[#8C6057] text-white font-extrabold uppercase tracking-wider shrink-0">
                   Customer Menu
                 </span>
               </h2>
-              <p className="text-xs text-[#7E7465] font-normal">
-                Manage auto-sliding offer banners shown right below the search bar on diner phones.
+              <p className="text-[10.5px] sm:text-xs text-[#7E7465] font-normal truncate">
+                Auto-sliding offer banners on diner phones
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white hover:bg-[#E3E0DE] border border-[#E3E0DE] flex items-center justify-center text-[#5C5346] transition-colors"
+            className="w-8 h-8 rounded-full bg-white hover:bg-[#E3E0DE] border border-[#E3E0DE] flex items-center justify-center text-[#5C5346] transition-colors shrink-0"
+            aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
@@ -502,20 +508,20 @@ export default function PromoBannerManagerModal({
 
         {/* Status Alerts */}
         {error && (
-          <div className="mx-6 mt-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+          <div className="mx-4 sm:mx-6 mt-3 sm:mt-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2 shrink-0">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
         {successMessage && (
-          <div className="mx-6 mt-4 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 font-semibold">
+          <div className="mx-4 sm:mx-6 mt-3 sm:mt-4 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 font-semibold shrink-0">
             <Check className="w-4 h-4 shrink-0 text-emerald-600" />
             <span>{successMessage}</span>
           </div>
         )}
 
         {/* Body Content */}
-        <div className="p-6 overflow-y-auto flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 overscroll-contain">
           {/* Left Column: Existing Banners List */}
           <div className="lg:col-span-6 space-y-4">
             <div className="flex items-center justify-between">
@@ -912,7 +918,7 @@ export default function PromoBannerManagerModal({
                           setDimensionStatus({ type: null });
                           setPendingCropFile(null);
                         }}
-                        className="flex-1 px-3 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] focus:outline-none focus:border-[#8C6057] shadow-2xs"
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] focus:outline-none focus:border-[#8C6057] shadow-2xs"
                       />
                       <button
                         type="button"
@@ -961,7 +967,7 @@ export default function PromoBannerManagerModal({
                     )}
 
                     <div className="text-[10px] text-[#7E7465] font-semibold mb-1">Quick Sample Presets:</div>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none flex-nowrap">
                       {PRESET_BANNER_IMAGES.map((img) => (
                         <button
                           key={img.name}
@@ -972,7 +978,7 @@ export default function PromoBannerManagerModal({
                             setDimensionStatus({ type: null });
                             setPendingCropFile(null);
                           }}
-                          className={`text-left p-1 rounded-xl border text-[10px] flex items-center gap-1.5 transition-all ${
+                          className={`text-left p-1 rounded-xl border text-[10px] flex items-center gap-1.5 transition-all shrink-0 whitespace-nowrap ${
                             formData.image_url === img.url
                               ? "border-[#8C6057] bg-white ring-1 ring-[#8C6057]"
                               : "border-[#E3E0DE] bg-white hover:border-[#8C6057]/40"
