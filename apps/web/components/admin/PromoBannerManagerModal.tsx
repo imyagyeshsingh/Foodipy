@@ -23,7 +23,7 @@ import {
   Info,
 } from "lucide-react";
 import { api, PromoBanner, CategoryItem } from "@/lib/api";
-import { cleanImageUrl } from "@/lib/dishImages";
+import { cleanImageUrl, isKnownWebpageUrl } from "@/lib/dishImages";
 
 // Fixed Banner Dimensions: 1200 × 400 px (3:1 aspect ratio) with 10% tolerance
 export const TARGET_BANNER_WIDTH = 1200;
@@ -378,9 +378,10 @@ export default function PromoBannerManagerModal({
     }
   };
 
-  const handleImportUrl = async () => {
-    if (!formData.image_url.trim()) return;
-    const cleaned = cleanImageUrl(formData.image_url);
+  const handleImportUrl = async (overrideUrl?: string) => {
+    const target = (overrideUrl || formData.image_url).trim();
+    if (!target) return;
+    const cleaned = cleanImageUrl(target);
     setIsImportingUrl(true);
     setUrlImageLoadError(false);
     try {
@@ -788,21 +789,35 @@ export default function PromoBannerManagerModal({
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="relative w-24 h-10 sm:w-28 sm:h-11 rounded-xl overflow-hidden bg-[#5C5346] border border-[#E3E0DE] shrink-0">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={formData.image_url}
-                              alt="Banner Thumbnail"
-                              referrerPolicy="no-referrer"
-                              onError={() => setUrlImageLoadError(true)}
-                              onLoad={() => setUrlImageLoadError(false)}
-                              className="w-full h-full object-cover"
-                            />
+                            {urlImageLoadError ? (
+                              <div className="w-full h-full bg-amber-50 border border-amber-300 flex flex-col items-center justify-center text-amber-700">
+                                <AlertTriangle className="w-4 h-4 text-amber-600 mb-0.5" />
+                                <span className="text-[8px] font-bold uppercase tracking-wider text-center">Web Link</span>
+                              </div>
+                            ) : (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={formData.image_url}
+                                alt="Banner Thumbnail"
+                                referrerPolicy="no-referrer"
+                                onError={() => setUrlImageLoadError(true)}
+                                onLoad={() => setUrlImageLoadError(false)}
+                                className="w-full h-full object-cover"
+                              />
+                            )}
                           </div>
                           <div className="min-w-0">
-                            <div className="text-xs font-bold text-[#5C5346] flex items-center gap-1.5 truncate">
-                              <Check className="w-3.5 h-3.5 text-emerald-600 stroke-[3]" />
-                              <span>Banner Ready</span>
-                            </div>
+                            {urlImageLoadError ? (
+                              <div className="text-xs font-bold text-amber-800 flex items-center gap-1.5 truncate">
+                                <AlertTriangle className="w-3.5 h-3.5 text-amber-600 stroke-[2.5]" />
+                                <span>Webpage Link (Import Needed)</span>
+                              </div>
+                            ) : (
+                              <div className="text-xs font-bold text-[#5C5346] flex items-center gap-1.5 truncate">
+                                <Check className="w-3.5 h-3.5 text-emerald-600 stroke-[3]" />
+                                <span>Banner Ready</span>
+                              </div>
+                            )}
                             <span className="text-[10px] text-[#7E7465] block truncate mt-0.5">
                               {formData.image_url.includes("cloudinary.com") ? "Cloudinary CDN" : formData.image_url}
                             </span>
@@ -917,12 +932,15 @@ export default function PromoBannerManagerModal({
                           setUrlImageLoadError(false);
                           setDimensionStatus({ type: null });
                           setPendingCropFile(null);
+                          if (isKnownWebpageUrl(cleaned) && !isImportingUrl) {
+                            handleImportUrl(cleaned);
+                          }
                         }}
                         className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] focus:outline-none focus:border-[#8C6057] shadow-2xs"
                       />
                       <button
                         type="button"
-                        onClick={handleImportUrl}
+                        onClick={() => handleImportUrl()}
                         disabled={isImportingUrl || !formData.image_url.trim()}
                         className="px-3 py-2 rounded-xl bg-[#8C6057] hover:bg-[#785149] text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs disabled:opacity-50 shrink-0 cursor-pointer"
                         title="Fetch, clean, and convert this link into a permanent Cloudinary CDN image"
@@ -957,7 +975,7 @@ export default function PromoBannerManagerModal({
                         </div>
                         <button
                           type="button"
-                          onClick={handleImportUrl}
+                          onClick={() => handleImportUrl()}
                           disabled={isImportingUrl}
                           className="px-2.5 py-1.5 rounded-lg bg-[#8C6057] hover:bg-[#785149] text-white text-[11px] font-bold shrink-0 transition-colors shadow-2xs"
                         >
@@ -1011,7 +1029,7 @@ export default function PromoBannerManagerModal({
                   </div>
 
                   <div className="relative rounded-2xl overflow-hidden shadow-xs h-28 sm:h-32 bg-[#5C5346] border border-[#E3E0DE] select-none">
-                    {formData.image_url ? (
+                    {formData.image_url && !urlImageLoadError ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={formData.image_url}
@@ -1022,7 +1040,15 @@ export default function PromoBannerManagerModal({
                         className="absolute inset-0 w-full h-full object-cover"
                       />
                     ) : (
-                      <div className="absolute inset-0 bg-gradient-to-r from-[#8C6057] to-[#5C5346]" />
+                      <div className="absolute inset-0 bg-gradient-to-r from-[#8C6057] to-[#5C5346] flex items-center justify-center">
+                        {urlImageLoadError && (
+                          <div className="text-center p-3 text-white/90 z-20">
+                            <AlertTriangle className="w-5 h-5 text-amber-300 mx-auto mb-1" />
+                            <p className="text-[11px] font-bold">Webpage Link Detected</p>
+                            <p className="text-[9px] text-white/70">Click &ldquo;Import & Fix Link&rdquo; to fetch the actual photo into Cloudinary</p>
+                          </div>
+                        )}
+                      </div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-transparent" />
                     <div className="absolute inset-0 p-3 sm:p-3.5 flex flex-col justify-between z-10 text-white">

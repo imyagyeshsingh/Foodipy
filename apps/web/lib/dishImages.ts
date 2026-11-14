@@ -179,12 +179,12 @@ export function cleanImageUrl(input: string | null | undefined): string {
   if (!input) return "";
   let url = input.trim();
 
-  // 1. Strip accidental leading text before http:// or https://
+  // 1. Strip accidental leading text before http:// or https:// (e.g. "es.unhttps://...")
   const httpsIdx = url.indexOf("https://");
   const httpIdx = url.indexOf("http://");
   if (httpsIdx > 0) {
     url = url.substring(httpsIdx);
-  } else if (httpIdx > 0 && httpsIdx === -1) {
+  } else if (httpIdx > 0) {
     url = url.substring(httpIdx);
   }
 
@@ -218,4 +218,22 @@ export function cleanImageUrl(input: string | null | undefined): string {
   }
 
   return url;
+}
+
+/**
+ * Returns true if the URL points to a webpage rather than a direct image asset.
+ */
+export function isKnownWebpageUrl(url: string | null | undefined): boolean {
+  if (!url || !url.startsWith("http")) return false;
+  if (url.includes("res.cloudinary.com")) return false;
+  const lower = url.toLowerCase();
+  return (
+    lower.includes("istockphoto.com") ||
+    lower.includes("shutterstock.com") ||
+    lower.includes("gettyimages.com") ||
+    lower.includes("unsplash.com/photos") ||
+    lower.includes("pinterest.com") ||
+    lower.includes("freepik.com") ||
+    lower.includes("pexels.com/photo")
+  );
 }

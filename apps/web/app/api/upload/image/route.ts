@@ -3,39 +3,52 @@ import crypto from "crypto";
 
 export const runtime = "nodejs";
 
-function extractOgImage(html: string): string | null {
-  // 1. og:image
-  const ogMatch =
-    html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
-    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
-  if (ogMatch && ogMatch[1]) return ogMatch[1].trim();
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
+}
 
-  // 2. twitter:image
+function extractOgImage(html: string): string | null {
+  // 1. og:image or og:image:secure_url
+  const ogMatch =
+    html.match(/<meta[^>]+property=["'](?:og:image|og:image:secure_url)["'][^>]+content=["']([^"']+)["']/i) ||
+    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["'](?:og:image|og:image:secure_url)["']/i);
+  if (ogMatch && ogMatch[1]) return decodeHtmlEntities(ogMatch[1].trim());
+
+  // 2. twitter:image or twitter:image:src
   const twitterMatch =
-    html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i) ||
-    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']twitter:image["']/i);
-  if (twitterMatch && twitterMatch[1]) return twitterMatch[1].trim();
+    html.match(/<meta[^>]+name=["'](?:twitter:image|twitter:image:src)["'][^>]+content=["']([^"']+)["']/i) ||
+    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["'](?:twitter:image|twitter:image:src)["']/i);
+  if (twitterMatch && twitterMatch[1]) return decodeHtmlEntities(twitterMatch[1].trim());
 
   // 3. link rel="image_src"
   const linkMatch = html.match(/<link[^>]+rel=["']image_src["'][^>]+href=["']([^"']+)["']/i);
-  if (linkMatch && linkMatch[1]) return linkMatch[1].trim();
+  if (linkMatch && linkMatch[1]) return decodeHtmlEntities(linkMatch[1].trim());
 
-  // 4. first large img tag with high-res source
+  // 4. JSON-LD schema (e.g. "image": "..." or "thumbnailUrl": "...")
+  const jsonLdMatch = html.match(/"(?:image|thumbnailUrl)"\s*:\s*["'](https?:\/\/[^"']+)["']/i);
+  if (jsonLdMatch && jsonLdMatch[1]) return decodeHtmlEntities(jsonLdMatch[1].trim());
+
+  // 5. first large img tag with high-res source
   const imgMatch = html.match(/<img[^>]+src=["'](https?:\/\/[^"']+\.(?:jpg|jpeg|png|webp)[^"']*)["']/i);
-  if (imgMatch && imgMatch[1]) return imgMatch[1].trim();
+  if (imgMatch && imgMatch[1]) return decodeHtmlEntities(imgMatch[1].trim());
 
   return null;
 }
 
 function cleanInputUrl(input: string): string {
-  let url = input.trim();
+  let url = decodeHtmlEntities(input.trim());
 
   // Strip accidental leading characters before http:// or https:// (e.g. "es.unhttps://...")
   const httpsIdx = url.indexOf("https://");
   const httpIdx = url.indexOf("http://");
   if (httpsIdx > 0) {
     url = url.substring(httpsIdx);
-  } else if (httpIdx > 0 && httpsIdx === -1) {
+  } else if (httpIdx > 0) {
     url = url.substring(httpIdx);
   }
 
@@ -151,7 +164,18 @@ export async function POST(request: NextRequest) {
           const htmlText = await fetchRes.text();
           const extracted = extractOgImage(htmlText);
           if (extracted) {
-            directImgUrl = extracted.startsWith("//") ? `https:${extracted}` : extracted;
+            let finalUrl = extracted;
+            if (finalUrl.startsWith("//")) {
+              finalUrl = `https:${finalUrl}`;
+            } else if (finalUrl.startsWith("/")) {
+              try {
+                const parsedBase = new URL(cleanedUrl);
+                finalUrl = `${parsedBase.origin}${finalUrl}`;
+              } catch {
+                // ignore
+              }
+            }
+            directImgUrl = finalUrl;
           } else {
             return NextResponse.json(
               {
@@ -171,10 +195,15 @@ export async function POST(request: NextRequest) {
                 headers: {
                   "User-Agent":
                     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-                  Accept: "image/*",
+                  Accept: "image/*,*/*;q=0.8",
+                  Referer: cleanedUrl,
                 },
                 redirect: "follow",
               });
+
+        if (!imgDownloadRes.ok) {
+          throw new Error(`Failed to download image from link (HTTP ${imgDownloadRes.status})`);
+        }
 
         const imgBuffer = await imgDownloadRes.arrayBuffer();
         mimeType = imgDownloadRes.headers.get("content-type") || "image/jpeg";

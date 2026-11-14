@@ -35,7 +35,7 @@ import {
 } from "@/lib/api";
 import { InstagramIcon, YoutubeIcon } from "@/components/icons/SocialIcons";
 import { RestaurantSwitcher } from "@/components/RestaurantSwitcher";
-import { getDishFoodImage, SAMPLE_PHOTO_PRESETS, optimizeImageUrl, getCategoryEmoji, cleanImageUrl } from "@/lib/dishImages";
+import { getDishFoodImage, SAMPLE_PHOTO_PRESETS, optimizeImageUrl, getCategoryEmoji, cleanImageUrl, isKnownWebpageUrl } from "@/lib/dishImages";
 import dynamic from "next/dynamic";
 
 const PromoBannerManagerModal = dynamic(
@@ -1780,19 +1780,33 @@ export default function AdminMenuPage() {
                 ) : itemPhotoUrl ? (
                   <div className="rounded-2xl overflow-hidden border border-[#E3E0DE] bg-[#F9F5F1] p-3 flex items-center justify-between gap-3 shadow-xs">
                     <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={itemPhotoUrl}
-                        alt="Dish Preview"
-                        referrerPolicy="no-referrer"
-                        onError={() => setDishUrlLoadError(true)}
-                        onLoad={() => setDishUrlLoadError(false)}
-                        className="w-14 h-14 rounded-xl object-cover shrink-0 border border-[#E3E0DE] bg-white shadow-2xs"
-                      />
+                      {dishUrlLoadError ? (
+                        <div className="w-14 h-14 rounded-xl shrink-0 border border-amber-300 bg-amber-50 flex flex-col items-center justify-center text-amber-700 shadow-2xs">
+                          <AlertTriangle className="w-5 h-5 text-amber-600 mb-0.5" />
+                          <span className="text-[9px] font-bold uppercase tracking-wider text-center">Web Link</span>
+                        </div>
+                      ) : (
+                        <img
+                          src={itemPhotoUrl}
+                          alt="Dish Preview"
+                          referrerPolicy="no-referrer"
+                          onError={() => setDishUrlLoadError(true)}
+                          onLoad={() => setDishUrlLoadError(false)}
+                          className="w-14 h-14 rounded-xl object-cover shrink-0 border border-[#E3E0DE] bg-white shadow-2xs"
+                        />
+                      )}
                       <div className="min-w-0">
-                        <span className="text-xs font-bold text-[#5C5346] flex items-center gap-1">
-                          <Check className="w-3 h-3 text-emerald-600 stroke-[3]" />
-                          <span>Photo Ready</span>
-                        </span>
+                        {dishUrlLoadError ? (
+                          <span className="text-xs font-bold text-amber-800 flex items-center gap-1">
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 stroke-[2.5]" />
+                            <span>Webpage Link (Import Needed)</span>
+                          </span>
+                        ) : (
+                          <span className="text-xs font-bold text-[#5C5346] flex items-center gap-1">
+                            <Check className="w-3 h-3 text-emerald-600 stroke-[3]" />
+                            <span>Photo Ready</span>
+                          </span>
+                        )}
                         <span className="text-[10px] text-[#7E7465] block truncate mt-0.5">
                           {itemPhotoUrl.includes("cloudinary.com") ? "Cloudinary Cloud CDN" : itemPhotoUrl}
                         </span>
@@ -1807,7 +1821,10 @@ export default function AdminMenuPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setItemPhotoUrl("")}
+                      onClick={() => {
+                        setItemPhotoUrl("");
+                        setDishUrlLoadError(false);
+                      }}
                       className="w-7 h-7 rounded-full bg-white hover:bg-red-50 text-[#7E7465] hover:text-red-600 border border-[#E3E0DE] flex items-center justify-center transition-colors shadow-2xs shrink-0"
                       title="Remove photo"
                     >
@@ -1846,6 +1863,9 @@ export default function AdminMenuPage() {
                           const cleaned = cleanImageUrl(e.target.value);
                           setItemPhotoUrl(cleaned);
                           setDishUrlLoadError(false);
+                          if (isKnownWebpageUrl(cleaned) && !isImportingDishUrl) {
+                            handleImportDishUrl(cleaned, (url) => setItemPhotoUrl(url));
+                          }
                         }}
                         className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
                       />
@@ -2073,19 +2093,33 @@ export default function AdminMenuPage() {
                   ) : mediaUrlInput ? (
                     <div className="rounded-2xl overflow-hidden border border-[#E3E0DE] bg-[#F9F5F1] p-3 flex items-center justify-between gap-3 shadow-xs">
                       <div className="flex items-center gap-3 min-w-0">
-                        <img
-                          src={mediaUrlInput}
-                          alt="Dish Preview"
-                          referrerPolicy="no-referrer"
-                          onError={() => setDishUrlLoadError(true)}
-                          onLoad={() => setDishUrlLoadError(false)}
-                          className="w-14 h-14 rounded-xl object-cover shrink-0 border border-[#E3E0DE] bg-white shadow-2xs"
-                        />
+                        {dishUrlLoadError ? (
+                          <div className="w-14 h-14 rounded-xl shrink-0 border border-amber-300 bg-amber-50 flex flex-col items-center justify-center text-amber-700 shadow-2xs">
+                            <AlertTriangle className="w-5 h-5 text-amber-600 mb-0.5" />
+                            <span className="text-[9px] font-bold uppercase tracking-wider text-center">Web Link</span>
+                          </div>
+                        ) : (
+                          <img
+                            src={mediaUrlInput}
+                            alt="Dish Preview"
+                            referrerPolicy="no-referrer"
+                            onError={() => setDishUrlLoadError(true)}
+                            onLoad={() => setDishUrlLoadError(false)}
+                            className="w-14 h-14 rounded-xl object-cover shrink-0 border border-[#E3E0DE] bg-white shadow-2xs"
+                          />
+                        )}
                         <div className="min-w-0">
-                          <span className="text-xs font-bold text-[#5C5346] flex items-center gap-1">
-                            <Check className="w-3 h-3 text-emerald-600 stroke-[3]" />
-                            <span>Photo Ready</span>
-                          </span>
+                          {dishUrlLoadError ? (
+                            <span className="text-xs font-bold text-amber-800 flex items-center gap-1">
+                              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 stroke-[2.5]" />
+                              <span>Webpage Link (Import Needed)</span>
+                            </span>
+                          ) : (
+                            <span className="text-xs font-bold text-[#5C5346] flex items-center gap-1">
+                              <Check className="w-3 h-3 text-emerald-600 stroke-[3]" />
+                              <span>Photo Ready</span>
+                            </span>
+                          )}
                           <span className="text-[10px] text-[#7E7465] block truncate mt-0.5">
                             {mediaUrlInput.includes("cloudinary.com") ? "Cloudinary Cloud CDN" : mediaUrlInput}
                           </span>
@@ -2100,7 +2134,10 @@ export default function AdminMenuPage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => setMediaUrlInput("")}
+                        onClick={() => {
+                          setMediaUrlInput("");
+                          setDishUrlLoadError(false);
+                        }}
                         className="w-7 h-7 rounded-full bg-white hover:bg-red-50 text-[#7E7465] hover:text-red-600 border border-[#E3E0DE] flex items-center justify-center transition-colors shadow-2xs shrink-0"
                         title="Remove photo"
                       >
@@ -2139,6 +2176,9 @@ export default function AdminMenuPage() {
                             const cleaned = cleanImageUrl(e.target.value);
                             setMediaUrlInput(cleaned);
                             setDishUrlLoadError(false);
+                            if (isKnownWebpageUrl(cleaned) && !isImportingDishUrl) {
+                              handleImportDishUrl(cleaned, (url) => setMediaUrlInput(url));
+                            }
                           }}
                           className="flex-1 px-3.5 py-2 rounded-xl bg-[#F0F2EF] border border-[#E3E0DE] text-xs text-[#5C5346] placeholder:text-[#A89F91] focus:outline-none focus:border-[#8C6057]"
                         />
