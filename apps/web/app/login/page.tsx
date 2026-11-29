@@ -37,7 +37,7 @@ export default function CafeLoginPage() {
       localStorage.setItem("active_restaurant_slug", res.restaurant.slug);
       localStorage.setItem("active_restaurant_pin", res.access_pin);
     }
-    router.push("/admin/menu");
+    router.push("/admin/dashboard");
   };
 
   const handleLogin = async (e: React.FormEvent) => {

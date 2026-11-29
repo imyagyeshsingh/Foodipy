@@ -18,6 +18,7 @@ import {
   X,
   Layers,
   Utensils,
+  TrendingUp,
   Lock,
 } from "lucide-react";
 import { api, RestaurantMeResponse, TableItem } from "@/lib/api";
@@ -211,6 +212,13 @@ export default function TablesManagementPage() {
             />
 
             <nav className="hidden md:flex items-center gap-1.5 ml-4">
+              <Link
+                href="/admin/dashboard"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#7E7465] hover:text-[#5C5346] hover:bg-[#E3E0DE]/50 transition-all flex items-center gap-1.5"
+              >
+                <TrendingUp className="w-3.5 h-3.5" />
+                <span>Sales & Analytics</span>
+              </Link>
               <Link
                 href="/admin/tables"
                 className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#8C6057] text-white border border-[#8C6057] flex items-center gap-1.5 shadow-xs"

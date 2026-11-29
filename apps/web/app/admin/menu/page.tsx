@@ -21,6 +21,7 @@ import {
   AlertTriangle,
   Eye,
   Utensils,
+  TrendingUp,
   Image as ImageIcon,
   Menu,
   Lock,
@@ -588,6 +589,13 @@ export default function AdminMenuPage() {
 
             <nav className="hidden md:flex items-center gap-1.5 ml-6">
               <Link
+                href="/admin/dashboard"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#7E7465] hover:text-[#5C5346] hover:bg-[#E3E0DE]/50 transition-all flex items-center gap-1.5"
+              >
+                <TrendingUp className="w-3.5 h-3.5" />
+                <span>Sales & Analytics</span>
+              </Link>
+              <Link
                 href="/admin/tables"
                 className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#7E7465] hover:text-[#5C5346] hover:bg-[#E3E0DE]/50 transition-all flex items-center gap-1.5"
               >
@@ -729,6 +737,14 @@ export default function AdminMenuPage() {
                 Navigation
               </span>
               <div className="grid grid-cols-3 gap-2">
+                <Link
+                  href="/admin/dashboard"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="px-2 py-2.5 rounded-xl text-center text-xs font-semibold text-[#7E7465] bg-[#F0F2EF] border border-[#E3E0DE] flex flex-col items-center gap-1 active:bg-[#E3E0DE]"
+                >
+                  <TrendingUp className="w-4 h-4 text-[#8C6057]" />
+                  <span className="text-[10px] font-bold">Dashboard</span>
+                </Link>
                 <Link
                   href="/admin/tables"
                   onClick={() => setIsMobileMenuOpen(false)}

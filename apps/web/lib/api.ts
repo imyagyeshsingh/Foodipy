@@ -453,6 +453,20 @@ export const api = {
       restaurantId,
     }),
 
+  // Cafe Sales Analytics Dashboard
+  getSalesAnalytics: (
+    timeframe: "today" | "week" | "month" | "year" | "lifetime" = "today",
+    userId: string,
+    restaurantId?: string
+  ) =>
+    fetchApi<SalesAnalyticsResponse>(
+      `/api/v1/restaurant/analytics/sales?timeframe=${timeframe}`,
+      {
+        userId,
+        restaurantId,
+      }
+    ),
+
   createPromoBanner: (data: Omit<PromoBanner, "id">, userId: string, restaurantId?: string) =>
     fetchApi<PromoBanner>("/api/v1/restaurant/banners", {
       method: "POST",
@@ -819,4 +833,61 @@ export interface OrderPreviewResponse {
   formatted_total: string;
   items_count: number;
 }
+
+// --- Sales Analytics Dashboard Interfaces ---
+
+export interface SalesSummaryItem {
+  total_sales_minor: number;
+  total_orders: number;
+  completed_orders: number;
+  cancelled_orders: number;
+  avg_order_value_minor: number;
+  growth_percent: number | null;
+  label: string;
+}
+
+export interface SalesChartPoint {
+  label: string;
+  date_key: string;
+  sales_minor: number;
+  orders_count: number;
+}
+
+export interface TopDishItem {
+  name: string;
+  quantity: number;
+  revenue_minor: number;
+  menu_item_id?: string | null;
+}
+
+export interface PaymentMethodStats {
+  method: string;
+  count: number;
+  amount_minor: number;
+  percentage: number;
+}
+
+export interface RecentSalesOrder {
+  id: string;
+  order_code: string;
+  table_number?: string | null;
+  total_minor: number;
+  status: string;
+  payment_status: string;
+  created_at: string;
+  items_count: number;
+}
+
+export interface SalesAnalyticsResponse {
+  timeframe: "today" | "week" | "month" | "year" | "lifetime";
+  currency: string;
+  onboarding_date: string;
+  summary_by_timeframe: Record<"today" | "week" | "month" | "year" | "lifetime", SalesSummaryItem>;
+  current_period: SalesSummaryItem;
+  chart_data: SalesChartPoint[];
+  top_dishes: TopDishItem[];
+  payment_methods: PaymentMethodStats[];
+  recent_orders: RecentSalesOrder[];
+}
+
 
